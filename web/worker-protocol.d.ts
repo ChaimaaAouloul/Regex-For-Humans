@@ -25,11 +25,21 @@ export type TestPayload = {
   mode: MatchMode;
   cases: TestCase[];
   captureCount?: number;
+  diagnose?: true | "repeat";
 };
 
 export type TestRequest = TestPayload & { id: number };
 
 export type MatchRange = { start: number; end: number };
+
+export type Diagnosis = {
+  progress?: MatchRange & { offset: number };
+  wordBoundaryAt?: number;
+  repeat?: { first: boolean; secondStart: number; second: boolean };
+  fix?:
+    | { kind: "ignore-case" | "line-anchors" | "trim-end" | "whole-input" | "anchor-choice" }
+    | { kind: "class-hyphen" | "literal-dot" | "lazy-dot"; at: number };
+};
 
 export type CaptureValue = { value: string | null; range: MatchRange | null };
 export type MatchDetail = {
@@ -50,6 +60,7 @@ export type TestResult = {
   checks?: ExpectationChecks;
   replacement?: string;
   matchesTruncated?: boolean;
+  diagnosis?: Diagnosis;
 };
 
 export type WorkerReply = { id: number; results: TestResult[] } | { id: number; error: string };

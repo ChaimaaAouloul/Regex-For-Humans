@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { compile } from "../index.js";
 import { readExpectation } from "../web/expectations.js";
-import { categories, filterRecipes, levels } from "../web/library.js";
+import { categories, filterRecipes, levels, recipeForPrompt } from "../web/library.js";
 import { translations } from "../web/translations.js";
 
 const recipes = JSON.parse(
@@ -33,7 +33,9 @@ test("every requested category and difficulty has a valid shared recipe and loca
     assert.equal(new Set(recipe.categories).size, recipe.categories.length);
     assert.ok(recipe.categories.every((id) => categories.some(([known]) => id === known)));
     assert.ok(levels.some(([id]) => id === recipe.level));
-    assert.equal(compile(recipe.rules).source, recipe.source, recipe.id);
+    const compiled = compile(recipe.rules, { flags: recipe.flags });
+    assert.equal(compiled.source, recipe.source, recipe.id);
+    assert.equal(compiled.flags, recipe.flags, recipe.id);
   }
 });
 
@@ -57,6 +59,9 @@ test("library search combines literal terms, translated text and filters without
   assert.deepEqual(ids("Unicode", "unicode-text", "beginner", "en"), []);
   assert.deepEqual(ids(".*", "", "", "en"), []);
   assert.deepEqual(ids('<img onerror="alert(1)">', "", "", "en"), []);
+  assert.ok(ids("everything after the last slash", "", "", "en").includes("after-last-slash"));
+  assert.equal(recipeForPrompt(recipes, " AN  email address ")?.id, "email-address-shape");
+  assert.equal(recipeForPrompt(recipes, "email\nend"), undefined);
   assert.equal(JSON.stringify(recipes), snapshot);
 });
 
@@ -118,25 +123,34 @@ test("SemVer syntax agrees with independently parsed identifier and zero rules",
   assert.equal(regex.exec("1.2.3").groups.prerelease, undefined);
 });
 
-test("replacement recipe expectations retain native search spans, captures and non-global replacement", () => {
-  const recipe = recipes.find(({ id }) => id === "replace-word");
-  assert.equal(recipe.expectations.length, recipe.positive.length);
-  for (const [index, text] of recipe.positive.entries()) {
-    const expected = readExpectation(recipe.expectations[index]);
-    const matches = [...text.matchAll(new RegExp(recipe.source, `${recipe.flags}g`))];
-    assert.deepEqual(
-      matches.map((m) => [m.index, m.index + m[0].length]),
-      expected.spans,
-    );
-    assert.deepEqual(
-      matches.map((m) => m.slice(1)),
-      expected.captures,
-    );
-    assert.equal(
-      text.replace(new RegExp(recipe.source, recipe.flags), expected.replacement.template),
-      expected.replacement.result,
-    );
+test("shared recipe expectations retain native search spans, captures and replacements", () => {
+  for (const recipe of recipes.filter(({ expectations }) => expectations)) {
+    assert.equal(recipe.expectations.length, recipe.positive.length, recipe.id);
+    for (const [index, text] of recipe.positive.entries()) {
+      const expected = readExpectation(recipe.expectations[index]);
+      const { source, flags } = recipe;
+      const native = new RegExp(source, flags);
+      const matches = [...text.matchAll(native.global ? native : new RegExp(source, `${flags}g`))];
+      assert.deepEqual(
+        matches.map((match) => [match.index, match.index + match[0].length]),
+        expected.spans,
+        recipe.id,
+      );
+      if (expected.captures)
+        assert.deepEqual(
+          matches.map((match) => match.slice(1)),
+          expected.captures,
+          recipe.id,
+        );
+      if (expected.replacement)
+        assert.equal(
+          text.replace(native, expected.replacement.template),
+          expected.replacement.result,
+          recipe.id,
+        );
+    }
   }
+  const recipe = recipes.find(({ id }) => id === "replace-word");
   assert.equal(
     recipe.positive[1].replace(new RegExp(recipe.source, `${recipe.flags}g`), "the"),
     "the then the",

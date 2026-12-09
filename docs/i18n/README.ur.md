@@ -1,58 +1,40 @@
 <div dir="rtl" lang="ur">
 
-<div align="center">
+# Regex For Humans
 
-[![Regex For Humans: ریگولر ایکسپریشن ^#[0-9A-Fa-f]{6}$ اور ہر ٹکڑے کے نیچے اس کا سادہ انگریزی مطلب](https://raw.githubusercontent.com/OthmaneBlial/Regex-For-Humans/main/site/assets/readme-banner.svg)](https://othmaneblial.github.io/Regex-For-Humans/)
+JavaScript کا ریگیکس سادہ انگریزی میں پڑھیں۔ دیکھیں کون سا حصہ آپ کے متن سے ملتا ہے، پھر اصول کے الفاظ بدل کر پیٹرن میں ترمیم کریں۔
 
-**ریگیکس سادہ انگریزی میں لکھیں۔ کسی بھی ریگیکس کو اسی طرح پڑھیں۔**
+<a href="https://othmaneblial.github.io/Regex-For-Humans/">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/OthmaneBlial/Regex-For-Humans/main/site/assets/readme/hero-dark.png">
+<img src="https://raw.githubusercontent.com/OthmaneBlial/Regex-For-Humans/main/site/assets/readme/hero-light.png" width="880" alt="Regex For Humans. Read between the slashes. The ZIP code regex is labelled in English: the whole text must be 5 digits, then optionally a dash and 4 digits.">
+</picture>
+</a>
 
-مختصر انگریزی اصول مقامی JavaScript <code dir="ltr">RegExp</code> میں کمپائل ہوتے ہیں، ہر اصول کا ایک نظر آنے والا ٹکڑا۔ کوئی ریگیکس چسپاں کریں اور اصول واپس پائیں۔
+[ورکشاپ آزمائیں](https://othmaneblial.github.io/Regex-For-Humans/workshop/) · [ویب سائٹ](https://othmaneblial.github.io/Regex-For-Humans/) · [npm](https://www.npmjs.com/package/regex-for-humans) · [نحو](../LANGUAGE.md)
 
-**[ورکشاپ آزمائیں](https://othmaneblial.github.io/Regex-For-Humans/workshop/) · [ویب سائٹ](https://othmaneblial.github.io/Regex-For-Humans/) · [npm پیش نظارہ](https://www.npmjs.com/package/regex-for-humans/v/0.1.0-dev.13) · [نحو](../LANGUAGE.md)**
+## چھپی ہوئی غلطی پکڑیں
 
-<div dir="ltr" align="center">
+قیمت کا پیٹرن <code dir="ltr">12x34</code> سے بھی ملتا ہے۔ حقیقی اعشاری نقطہ لازم کرنے کے لیے ڈاٹ کو ایسکیپ کریں۔
+
+[![بغیر ایسکیپ کیا گیا ڈاٹ 12x34 سے ملتا ہے۔ حقیقی اعشاری نقطہ درکار ہو تو یہ مثال نہیں ملتی۔](https://raw.githubusercontent.com/OthmaneBlial/Regex-For-Humans/main/site/assets/readme-banner.svg)](https://othmaneblial.github.io/Regex-For-Humans/)
+
+<div dir="ltr" align="left">
+
+```sh
+printf '%s\n' '/^[A-Z]{2}-\d{4}$/u' |
+  npx --yes regex-for-humans --reverse -
+```
+
+</div>
+
+پورے متن میں دو بڑے ASCII حروف، ایک ہائفن اور چار ہندسے ہوتے ہیں۔
+
+<div dir="ltr" align="left">
 
 [English](../../README.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português do Brasil](README.pt-BR.md) · [日本語](README.ja.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md) · [العربية](README.ar.md) · **اردو**
 
 </div>
-
-</div>
-
-## اصول لکھیں، ریگیکس پائیں
-
-<table>
-<tr><th>اصول</th><th>JavaScript ریگیکس</th></tr>
-<tr><td>
-
-<div dir="ltr" align="left">
-
-```text
-start "#"
-6 hex digits
-end
-```
-
-</div>
-
-</td><td>
-
-<div dir="ltr" align="left">
-
-```js
-/^#[0-9A-Fa-f]{6}$/u
-```
-
-</div>
-
-✅ <code dir="ltr">#12aBcF</code> · <code dir="ltr">#000000</code><br>
-❌ <code dir="ltr">#123</code> · <code dir="ltr">#G00000</code>
-
-</td></tr>
-</table>
-
-ہر سطر کا ایک دستاویزی مطلب ہے اور وہ ترتیب سے ریگیکس میں ایک ٹکڑا جوڑتی ہے۔ نتیجہ وہی ریگیکس ہے جو آپ ہاتھ سے لکھتے: <code dir="ltr">{0,1}</code> کے بجائے <code dir="ltr">?</code>، اور کوئی فالتو گروپ نہیں۔ نامعلوم جملہ اپنی سطر، کالم اور تجویز کردہ درستی کے ساتھ رک جاتا ہے۔
-
-[![چھ تراکیب باری باری: اصول، کمپائل شدہ ریگیکس، ہر ٹکڑے کا مطلب اور مثال میں اس کی مطابقت](https://raw.githubusercontent.com/OthmaneBlial/Regex-For-Humans/main/site/assets/readme-reel.svg)](https://othmaneblial.github.io/Regex-For-Humans/workshop/)
 
 ## ریگیکس کو واپس پڑھیں
 
@@ -80,7 +62,68 @@ end
 
 </div>
 
-[ویب سائٹ](https://othmaneblial.github.io/Regex-For-Humans/) چسپاں کیے گئے ہر ریگیکس کی وہیں وضاحت کرتی ہے۔ غیر معاون نحو اپنی جگہ کے ساتھ رد ہوتی ہے، خاموشی سے حذف نہیں ہوتی۔
+موجودہ سورس کا ریڈر اصل فلیگ برقرار رکھتا ہے۔ Unicode فلیگ نہ ہو تو ورکشاپ قابلِ تدوین اصولوں کے ممکنہ اختلاف کی نشان دہی کرتی ہے۔
+
+## اصول لکھیں، ریگیکس پائیں
+
+انوائس نمبر <code dir="ltr">INV-</code> سے شروع ہوتا ہے، پھر دو سے چھ ASCII ہندسے آتے ہیں۔
+
+<!-- example:invoice -->
+<div dir="ltr" align="left">
+
+```text
+start "INV-"
+between 2 and 6 digits
+end
+```
+
+</div>
+
+<div dir="ltr" align="left">
+
+```js
+/^INV-\d{2,6}$/u
+```
+
+</div>
+
+<code dir="ltr">INV-12</code> اور <code dir="ltr">INV-123456</code> ملتے ہیں۔ <code dir="ltr">INV-1</code> اور <code dir="ltr">INV-1234567</code> نہیں ملتے۔ <code dir="ltr">between 2 and 6 digits</code> کی جگہ <code dir="ltr">between 4 and 6 digits</code> لکھیں اور پیٹرن اور نتائج کی تبدیلی دیکھیں۔ [انوائس کی مثال کھولیں](https://othmaneblial.github.io/Regex-For-Humans/workshop/?example=invoice-number)
+
+## ناکام ملاپ کی وجہ سمجھیں
+
+<code dir="ltr">INV-1</code> آزمائیں۔ شروع کا حصہ ملتا ہے لیکن دوسرا ہندسہ نہیں ہے۔ جب وجہ کی تصدیق ہو سکے تو ورکشاپ دکھاتی ہے کہ ملاپ کہاں رکا۔
+
+## انسٹال
+
+<div dir="ltr" align="left">
+
+```sh
+npm install regex-for-humans
+```
+
+</div>
+
+<div dir="ltr" align="left">
+
+```js
+import { compile, toRegExp } from 'regex-for-humans';
+
+const result = compile('start\n3 digits\nend');
+console.log(result.source);                 // ^\d{3}$
+console.log(toRegExp(result).test('123'));  // true
+```
+
+</div>
+
+<div dir="ltr" align="left">
+
+```sh
+printf 'start "ABC"\n3 digits\nend\n' | npx --yes regex-for-humans --explain
+```
+
+</div>
+
+Node.js 22+، رن ٹائم انحصار کوئی نہیں، TypeScript اعلانات کے ساتھ ESM۔ لائبریری، [کمانڈ لائن](../CLI.md) اور ورکشاپ ایک ہی کمپائلر استعمال کرتے ہیں۔ [ورکشاپ](https://othmaneblial.github.io/Regex-For-Humans/workshop/) کو انسٹال کی ضرورت نہیں۔
 
 ## جو پکڑیں اسے نام دیں
 
@@ -116,38 +159,6 @@ toRegExp(compile(rules)).exec('2026-10-10').groups;
 
 کیپچر مقامی JavaScript گروپ ہیں۔ وہی متن دوبارہ مانگنے کے لیے <code dir="ltr">same as capture "year"</code> لکھیں۔
 
-## انسٹال
-
-<div dir="ltr" align="left">
-
-```sh
-npm install regex-for-humans@preview
-```
-
-</div>
-
-<div dir="ltr" align="left">
-
-```js
-import { compile, toRegExp } from 'regex-for-humans';
-
-const result = compile('start\n3 digits\nend');
-console.log(result.source);                 // ^\d{3}$
-console.log(toRegExp(result).test('123'));  // true
-```
-
-</div>
-
-<div dir="ltr" align="left">
-
-```sh
-printf 'start "ABC"\n3 digits\nend\n' | npx --yes --package=regex-for-humans@preview regex-for-humans --explain
-```
-
-</div>
-
-Node.js 22+، رن ٹائم انحصار کوئی نہیں، TypeScript اعلانات کے ساتھ ESM۔ لائبریری، [کمانڈ لائن](../CLI.md) اور ورکشاپ ایک ہی کمپائلر استعمال کرتے ہیں۔ یہ پیش نظارہ ہے (<code dir="ltr">0.1.0-dev.13</code>)؛ [ورکشاپ](https://othmaneblial.github.io/Regex-For-Humans/workshop/) کو انسٹال کی ضرورت نہیں۔
-
 ## ذخیرۂ الفاظ ایک نظر میں
 
 | یہ لکھیں | یہ پائیں |
@@ -163,7 +174,7 @@ Node.js 22+، رن ٹائم انحصار کوئی نہیں، TypeScript اعلا
 
 <code dir="ltr">either { … }</code> جیسے بلاکس میں قوسین کے اندر ہر سطر پر ایک اصول ہوتا ہے۔ [زبان کی رہنمائی](../LANGUAGE.md) ہر اصول، فلیگ، Unicode کلاس، lookaround اور حد بیان کرتی ہے۔
 
-## کھولنے کو تیار 34 تراکیب
+## کھولنے کو تیار تراکیب
 
 | ترکیب | کیا جانچتی ہے |
 | --- | --- |
@@ -174,7 +185,7 @@ Node.js 22+، رن ٹائم انحصار کوئی نہیں، TypeScript اعلا
 | [لاگ کے ٹکڑے سے نام والے فیلڈ نکالیں](https://othmaneblial.github.io/Regex-For-Humans/workshop/?example=log-fields) | سطح اور کوڈ، نام سے |
 | [دہرایا گیا لفظ پکڑیں](https://othmaneblial.github.io/Regex-For-Humans/workshop/?example=repeated-word) | ایک لفظ، پھر وہی لفظ |
 
-ہر ترکیب کے ساتھ ایسی مثالیں ہیں جنہیں ملنا چاہیے اور جنہیں نہیں ملنا چاہیے، اور ایک نوٹ کہ وہ کیا نہیں جانچتی۔ [تمام 34 تراکیب](../RECIPES.md) اور **35 قبول یا رد شدہ کیسز** والی چار [پیچیدہ مثالیں](../COMPLEX-EXAMPLES.md) دیکھیں۔
+ہر ترکیب کے ساتھ ایسی مثالیں ہیں جنہیں ملنا چاہیے اور جنہیں نہیں ملنا چاہیے، اور ایک نوٹ کہ وہ کیا نہیں جانچتی۔ [تمام تراکیب](../RECIPES.md) اور **35 قبول یا رد شدہ کیسز** والی چار [پیچیدہ مثالیں](../COMPLEX-EXAMPLES.md) دیکھیں۔
 
 ## نتیجے پر بھروسا کیوں کریں
 

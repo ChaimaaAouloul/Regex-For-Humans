@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { compile, toRegExp } from "../../index.js";
 
-test("capture and developer examples copy real source and expose all README languages", async ({
+test("capture, vocabulary, developer snippets copy cleanly and expose all README languages", async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -15,6 +15,7 @@ test("capture and developer examples copy real source and expose all README lang
     });
   });
   await page.goto("/");
+  await page.getByText("Extract named fields from a date", { exact: true }).click();
   const rules = await page.locator("#capture-rules").textContent();
   const compiled = compile(rules);
   await expect(page.locator("#capture-regex")).toHaveText(`/${compiled.source}/${compiled.flags}`);
@@ -39,5 +40,11 @@ test("capture and developer examples copy real source and expose all README lang
   await page.locator("#questions details").first().locator("summary").press("Enter");
   await expect(page.locator("#questions details").first()).toHaveAttribute("open", "");
   await page.setViewportSize({ width: 320, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  await page.goto("/recipes.html#language");
+  await expect(page.locator(".vocab tbody tr")).toHaveCount(20);
+  await expect(page.locator(".vocab")).toContainText("between 2 and 4 letters");
+  await expect(page.locator(".vocab")).toContainText("6 hex digits");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

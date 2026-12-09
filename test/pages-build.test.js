@@ -13,11 +13,29 @@ test("Pages app and stylesheet URLs change with their inputs and stay stable oth
     writeFileSync(join(root, "package.json"), JSON.stringify({ type: "module" }));
     const script = join(root, "scripts", "build-pages-workshop.js");
     cpSync(new URL("../scripts/build-pages-workshop.js", import.meta.url), script);
-    for (const name of ["app.js", "index.html", "styles.css"]) {
+    for (const name of [
+      "app.js",
+      "catalog.js",
+      "index.html",
+      "recipes.html",
+      "styles.css",
+      "playground-worker.js",
+    ]) {
       cpSync(new URL(`../site/${name}`, import.meta.url), join(root, "site", name));
     }
     const previewPath = join(root, "site", "assets", "workshop-preview.png");
     cpSync(new URL("../site/assets/workshop-preview.png", import.meta.url), previewPath);
+    for (const name of [
+      "index.js",
+      "src/regex-literal.js",
+      "web/copy-pattern.js",
+      "web/fixtures.js",
+      "web/export-preference.js",
+      "web/pattern-report.js",
+    ]) {
+      mkdirSync(join(root, "dist", name, ".."), { recursive: true });
+      writeFileSync(join(root, "dist", name), "export {};\n");
+    }
     const workshopPath = join(root, "dist", "index.html");
     const workshopHtml = (version) =>
       `<script type="module" src="./web/app.js?v=${version}"></script>`;
@@ -54,6 +72,9 @@ test("Pages app and stylesheet URLs change with their inputs and stay stable oth
       "A stylesheet change needs a new asset URL.",
     );
     assert.match(changedStylesheet, /^\.\/styles\.css\?v=[\da-f]{12}$/u);
+    const catalog = readFileSync(join(root, "site", "recipes.html"), "utf8");
+    assert.ok(catalog.includes(`href="${changedStylesheet}"`));
+    assert.match(catalog, /src="\.\/catalog\.js\?v=[\da-f]{12}"/u);
     assert.equal(version(), initial);
     assert.equal(stylesheetUrl(), changedStylesheet);
     const appPath = join(root, "site", "app.js");
@@ -62,9 +83,16 @@ test("Pages app and stylesheet URLs change with their inputs and stay stable oth
     assert.notEqual(changedApp, initial);
     assert.equal(stylesheetUrl(), changedStylesheet);
     assert.equal(version(), changedApp);
+    const workerPath = join(root, "site", "playground-worker.js");
+    writeFileSync(
+      workerPath,
+      `${readFileSync(workerPath, "utf8")}\n// Changed playground worker.\n`,
+    );
+    const changedWorker = version();
+    assert.notEqual(changedWorker, changedApp);
     writeFileSync(workshopPath, workshopHtml("fedcba654321"));
     const changedCompiler = version();
-    assert.notEqual(changedCompiler, changedApp);
+    assert.notEqual(changedCompiler, changedWorker);
     assert.equal(stylesheetUrl(), changedStylesheet);
     assert.equal(version(), changedCompiler);
     const preview = () => {

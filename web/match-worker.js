@@ -13,8 +13,8 @@ const MAX_TEXT_LENGTH = 2048;
 const MAX_MATCHES = 100;
 
 /** @param {MessageEvent<TestRequest>} event */
-self.onmessage = (event) => {
-  const { id, source, flags, mode, cases, captureCount } = event.data ?? {};
+self.onmessage = async (event) => {
+  const { id, source, flags, mode, cases, captureCount, diagnose } = event.data ?? {};
   try {
     if (
       typeof source !== "string" ||
@@ -27,6 +27,13 @@ self.onmessage = (event) => {
     if (!Array.isArray(cases) || cases.length > MAX_CASES || !["full", "search"].includes(mode)) {
       throw new Error("Invalid example test request.");
     }
+    if (
+      diagnose !== undefined &&
+      ((diagnose !== true && diagnose !== "repeat") || cases.length !== 1)
+    )
+      throw new Error("Diagnose one example at a time.");
+    if (diagnose === "repeat" && (mode !== "search" || !/[gy]/u.test(flags)))
+      throw new Error("Check repeated calls with the global or sticky flag.");
     if (
       captureCount !== undefined &&
       (!Number.isSafeInteger(captureCount) || captureCount < 0 || captureCount > 100)
@@ -58,6 +65,7 @@ self.onmessage = (event) => {
         throw new Error("Detailed match expectations require capture metadata.");
       expectations.set(sample.id, expected);
     }
+    const diagnostics = diagnose ? await import("./match-diagnosis.js") : undefined;
     const explore = captureCount !== undefined;
     let indicesAvailable = false;
     if (explore) {
@@ -146,15 +154,33 @@ self.onmessage = (event) => {
         expected === undefined
           ? undefined
           : expectationChecks(expected, matches, replacement, !matchesTruncated);
+      const pass = actual === sample.expected && Object.values(checks ?? {}).every(Boolean);
+      /** @type {import("./worker-protocol.d.ts").Diagnosis | undefined} */
+      let diagnosis;
+      if (diagnostics) {
+        if (diagnose === "repeat") {
+          diagnosis = { repeat: diagnostics.testTwice(new RegExp(source, flags), sample.text) };
+        } else {
+          diagnosis = pass
+            ? {}
+            : diagnostics.diagnoseMatch(
+                new RegExp(source, flags),
+                mode,
+                { ...sample, expect: expected },
+                actual,
+              );
+        }
+      }
       return {
         id: sample.id,
         actual,
-        pass: actual === sample.expected && Object.values(checks ?? {}).every(Boolean),
+        pass,
         detail,
         matchRange: match ? { start: match.index, end: match.index + match[0].length } : null,
         ...(checks === undefined ? {} : { checks }),
         ...(replacement === undefined ? {} : { replacement }),
         ...(preciseMatches ? { matchesTruncated } : {}),
+        ...(diagnosis ? { diagnosis } : {}),
         ...(explore
           ? {
               matches,
@@ -177,3 +203,5 @@ self.onmessage = (event) => {
     self.postMessage(reply);
   }
 };
+
+self.postMessage("ready");

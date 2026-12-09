@@ -1,44 +1,30 @@
-<div align="center">
+# Regex For Humans
 
-[![Regex For Humans：正则 ^#[0-9A-Fa-f]{6}$，每个片段下方写着它的简明英语含义](https://raw.githubusercontent.com/OthmaneBlial/Regex-For-Humans/main/site/assets/readme-banner.svg)](https://othmaneblial.github.io/Regex-For-Humans/)
+用简单英语读懂 JavaScript 正则。看清每个片段匹配了哪些字符，再修改文字规则来调整正则。
 
-**用简明英语写正则。用同样的方式读懂任何正则。**
+<a href="https://othmaneblial.github.io/Regex-For-Humans/">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/OthmaneBlial/Regex-For-Humans/main/site/assets/readme/hero-dark.png">
+<img src="https://raw.githubusercontent.com/OthmaneBlial/Regex-For-Humans/main/site/assets/readme/hero-light.png" width="880" alt="Regex For Humans. Read between the slashes. The ZIP code regex is labelled in English: the whole text must be 5 digits, then optionally a dash and 4 digits.">
+</picture>
+</a>
 
-简短的英语规则会编译成原生 JavaScript `RegExp`，每条规则对应一个可见片段。粘贴一个正则，也能拿回规则。
+[试用工作台](https://othmaneblial.github.io/Regex-For-Humans/workshop/) · [网站](https://othmaneblial.github.io/Regex-For-Humans/) · [npm](https://www.npmjs.com/package/regex-for-humans) · [语法](../LANGUAGE.md)
 
-**[试用工作台](https://othmaneblial.github.io/Regex-For-Humans/workshop/) · [网站](https://othmaneblial.github.io/Regex-For-Humans/) · [npm 预览版](https://www.npmjs.com/package/regex-for-humans/v/0.1.0-dev.13) · [语法](../LANGUAGE.md)**
+## 找出看不见的错误
+
+价格正则接受 `12x34`。要匹配真正的小数点，可以把点号转义。
+
+[![未转义的点能匹配 12x34 中的 x。将点号转义后，该字符串不再匹配。](https://raw.githubusercontent.com/OthmaneBlial/Regex-For-Humans/main/site/assets/readme-banner.svg)](https://othmaneblial.github.io/Regex-For-Humans/)
+
+```sh
+printf '%s\n' '/^[A-Z]{2}-\d{4}$/u' |
+  npx --yes regex-for-humans --reverse -
+```
+
+整个字符串由两个大写 ASCII 字母、一个连字符和四位数字组成。
 
 [English](../../README.md) · **简体中文** · [Español](README.es.md) · [Français](README.fr.md) · [Português do Brasil](README.pt-BR.md) · [日本語](README.ja.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md) · [العربية](README.ar.md) · [اردو](README.ur.md)
-
-</div>
-
-## 写规则，得正则
-
-<table>
-<tr><th>规则</th><th>JavaScript 正则</th></tr>
-<tr><td>
-
-```text
-start "#"
-6 hex digits
-end
-```
-
-</td><td>
-
-```js
-/^#[0-9A-Fa-f]{6}$/u
-```
-
-✅ `#12aBcF` · `#000000`<br>
-❌ `#123` · `#G00000`
-
-</td></tr>
-</table>
-
-每一行都有文档化的含义，并按顺序向正则添加一个片段。输出就是你会手写的正则：用 `?` 而不是 `{0,1}`，没有多余的分组。遇到未知短语会停下，并给出行号、列号和修改建议。
-
-[![六个配方轮流展示：规则、编译出的正则、每个片段的含义，以及它在示例中匹配到的内容](https://raw.githubusercontent.com/OthmaneBlial/Regex-For-Humans/main/site/assets/readme-reel.svg)](https://othmaneblial.github.io/Regex-For-Humans/workshop/)
 
 ## 把正则读回规则
 
@@ -58,7 +44,48 @@ start
 end
 ```
 
-[网站](https://othmaneblial.github.io/Regex-For-Humans/) 会就地注解你粘贴的任何正则。不受支持的语法会连同位置一起被拒绝，绝不会被悄悄丢掉。
+当前源码中的阅读器保留原始标志。原正则没有 Unicode 标志时，工作台会提示可编辑规则可能带来的行为差异。
+
+## 写规则，得正则
+
+发票编号以 `INV-` 开头，后面是两到六位 ASCII 数字。
+
+<!-- example:invoice -->
+```text
+start "INV-"
+between 2 and 6 digits
+end
+```
+
+```js
+/^INV-\d{2,6}$/u
+```
+
+`INV-12` 和 `INV-123456` 匹配。`INV-1` 和 `INV-1234567` 不匹配。把 `between 2 and 6 digits` 改成 `between 4 and 6 digits`，即可查看正则和结果的变化。 [打开发票编号示例](https://othmaneblial.github.io/Regex-For-Humans/workshop/?example=invoice-number)
+
+## 修复未匹配的示例
+
+试试 `INV-1`。前缀匹配了，但缺少第二位数字。能确定失败原因时，工作台会标出匹配停止的位置。
+
+## 安装
+
+```sh
+npm install regex-for-humans
+```
+
+```js
+import { compile, toRegExp } from 'regex-for-humans';
+
+const result = compile('start\n3 digits\nend');
+console.log(result.source);                 // ^\d{3}$
+console.log(toRegExp(result).test('123'));  // true
+```
+
+```sh
+printf 'start "ABC"\n3 digits\nend\n' | npx --yes regex-for-humans --explain
+```
+
+需要 Node.js 22+，没有运行时依赖，ESM 并附带 TypeScript 声明。库、[命令行](../CLI.md)和工作台共用同一个编译器。[工作台](https://othmaneblial.github.io/Regex-For-Humans/workshop/)无需安装。
 
 ## 为捕获的部分命名
 
@@ -86,26 +113,6 @@ toRegExp(compile(rules)).exec('2026-10-10').groups;
 
 捕获就是原生 JavaScript 分组。写 `same as capture "year"` 可以要求再次出现相同的文本。
 
-## 安装
-
-```sh
-npm install regex-for-humans@preview
-```
-
-```js
-import { compile, toRegExp } from 'regex-for-humans';
-
-const result = compile('start\n3 digits\nend');
-console.log(result.source);                 // ^\d{3}$
-console.log(toRegExp(result).test('123'));  // true
-```
-
-```sh
-printf 'start "ABC"\n3 digits\nend\n' | npx --yes --package=regex-for-humans@preview regex-for-humans --explain
-```
-
-需要 Node.js 22+，没有运行时依赖，ESM 并附带 TypeScript 声明。库、[命令行](../CLI.md)和工作台共用同一个编译器。这是预览版（`0.1.0-dev.13`）；[工作台](https://othmaneblial.github.io/Regex-For-Humans/workshop/)无需安装。
-
 ## 词汇一览
 
 | 这样写 | 得到 |
@@ -121,7 +128,7 @@ printf 'start "ABC"\n3 digits\nend\n' | npx --yes --package=regex-for-humans@pre
 
 像 `either { … }` 这样的块，花括号内每行一条规则。[语言指南](../LANGUAGE.md)涵盖每条规则、标志、Unicode 类、环视断言和限制。
 
-## 34 个现成配方
+## 现成配方
 
 | 配方 | 检查什么 |
 | --- | --- |
@@ -132,7 +139,7 @@ printf 'start "ABC"\n3 digits\nend\n' | npx --yes --package=regex-for-humans@pre
 | [从日志片段提取命名字段](https://othmaneblial.github.io/Regex-For-Humans/workshop/?example=log-fields) | 按名称提取级别和代码 |
 | [匹配重复的单词](https://othmaneblial.github.io/Regex-For-Humans/workshop/?example=repeated-word) | 一个单词，后面跟着同一个单词 |
 
-每个配方都带有必须匹配和必须不匹配的示例，以及一条说明它不检查什么的备注。查看[全部 34 个配方](../RECIPES.md)，以及包含 **35 个接受或拒绝用例**的四个[复杂示例](../COMPLEX-EXAMPLES.md)。
+每个配方都带有必须匹配和必须不匹配的示例，以及一条说明它不检查什么的备注。查看[全部配方](../RECIPES.md)，以及包含 **35 个接受或拒绝用例**的四个[复杂示例](../COMPLEX-EXAMPLES.md)。
 
 ## 为什么可以信任输出
 

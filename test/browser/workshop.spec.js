@@ -999,7 +999,11 @@ test("phone shape teaches the optional modifier and supports requiring its liter
 });
 
 for (const scenario of scenarios) {
-  test(`${scenario.id} loads the same pattern and preserves every sample`, async ({ page }) => {
+  test(`${scenario.id} loads the same pattern and preserves every sample`, async ({
+    page,
+    baseURL,
+  }) => {
+    const origin = new URL(baseURL).origin;
     const browserErrors = [];
     const remoteRequests = [];
     const failedResponses = [];
@@ -1009,8 +1013,8 @@ for (const scenario of scenarios) {
       if (message.type() === "error") browserErrors.push(message.text());
     });
     page.on("request", (request) => {
-      if (!request.url().startsWith("http://127.0.0.1:4175/")) remoteRequests.push(request.url());
       const url = new URL(request.url());
+      if (url.origin !== origin) remoteRequests.push(request.url());
       if (/\.(?:css|html|js|json|svg)$/u.test(url.pathname) && !url.searchParams.has("v")) {
         unversionedAssets.push(url.pathname);
       }
@@ -1031,7 +1035,7 @@ for (const scenario of scenarios) {
     await expect(page.locator("#recipe-count")).toHaveText(
       `01—${String(scenarios.length).padStart(2, "0")}`,
     );
-    const segments = compile(scenario.rules).segments;
+    const segments = compile(scenario.rules, { flags: scenario.flags }).segments;
     const trace = page.locator("#trace-list button");
     await expect(trace).toHaveCount(segments.length);
     for (const [index, segment] of segments.entries()) {
@@ -1201,8 +1205,8 @@ test("editing rules reports errors without stale output and recovers", async ({ 
   );
   await expect(page.locator("#regex-output")).toHaveText("No pattern generated");
   await editor.fill("a digit");
-  await expect(page.locator("#diagnostic")).toContainText('Unsupported rule: "a digit".');
-  await expect(page.locator("#regex-output")).toHaveText("No pattern generated");
+  await expect(page.locator("#regex-output")).toHaveText("/\\d/u");
+  await expect(page.locator("#diagnostic")).toBeHidden();
   await editor.fill("digit\n  unsupported words");
   await expect(editor).toHaveAttribute("aria-invalid", "true");
   await expect(editor).toHaveAttribute("aria-describedby", "rules-help recipe-note diagnostic");
@@ -2259,7 +2263,12 @@ test("reverse syntax errors select their source character and reveal wrapped or 
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();
   expect(accessibility.violations.map((violation) => violation.id)).toEqual([]);
-  for (const literal of ["not a regex", "/^a$/g", "/^a$/", `/^${String.raw`\d`.repeat(201)}$/u`]) {
+  for (const literal of [
+    "(",
+    String.raw`/\141/g`,
+    String.raw`/\141/`,
+    `/^${String.raw`\d`.repeat(201)}$/u`,
+  ]) {
     await reverse.fill(literal);
     await expect(jump).toBeHidden();
     await page.locator("#reverse-button").press("Enter");
@@ -2422,6 +2431,95 @@ test("bounded counts show inclusive matches, literal grouping and positioned err
   await expect(page.locator("#test-summary")).toHaveText(
     "4 of 4 examples behave as expected. Example 1 matches the expected result.",
   );
+});
+
+test("edited constructor and Python patterns retain their copy format", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (text) => {
+          if (window.blockPatternCopy) {
+            await new Promise((_, reject) => {
+              window.rejectPatternCopy = () => reject(new Error("Clipboard denied"));
+            });
+          }
+          window.copiedPattern = text;
+        },
+      },
+    });
+    document.execCommand = () => false;
+  });
+  await page.goto("/");
+  await page.locator("#interface-theme").selectOption("light");
+  const editor = page.locator("#rules-input");
+  await expect(editor).toHaveValue(/3 digits/u);
+  const reverse = page.locator("#reverse-regex");
+  const interpret = page.locator("#reverse-button");
+  await page.locator("#reverse-translator summary").click();
+  await reverse.fill(String.raw`new RegExp("^\\d{3}$")`);
+  await interpret.click();
+  await editor.fill("start\n4 digits\nend");
+  await page.getByRole("button", { name: "Copy RegExp constructor ↗" }).click();
+  await expect
+    .poll(() => page.evaluate(() => window.copiedPattern))
+    .toBe(String.raw`new RegExp("^\\d{4}$", "u")`);
+
+  await reverse.fill('r"^[A-Z]{2}$"');
+  await interpret.click();
+  await editor.fill("start\n3 uppercase letters\nend");
+  const python = String.raw`r"\A[A-Z]{3}\Z"`;
+  const copy = page.getByRole("button", { name: "Copy Python string ↗" });
+  await copy.click();
+  await expect.poll(() => page.evaluate(() => window.copiedPattern)).toBe(python);
+
+  const global = page.locator("#global-flag");
+  await global.check();
+  await expect(copy).toBeDisabled();
+  await expect(page.locator("#copy-pattern-hint")).toBeVisible();
+  const { violations } = await new AxeBuilder({ page })
+    .include("#copy-pattern-hint")
+    .withRules(["color-contrast"])
+    .analyze();
+  expect(violations).toEqual([]);
+  await global.uncheck();
+  await expect(copy).toBeEnabled();
+  await expect(page.locator("#copy-pattern-hint")).toBeHidden();
+
+  await page.evaluate(() => {
+    window.blockPatternCopy = true;
+  });
+  const manual = page.getByRole("textbox", { name: "Pattern to copy" });
+  await copy.click();
+  await editor.evaluate((input) => {
+    input.focus();
+    window.rejectPatternCopy();
+  });
+  await expect(manual).toBeVisible();
+  await expect(manual).toHaveValue(python);
+  await expect(editor).toBeFocused();
+  await copy.click();
+  await page.evaluate(() => window.rejectPatternCopy());
+  await expect(manual).toBeFocused();
+  await expect(manual).toHaveValue(python);
+  expect(
+    await manual.evaluate((input) => input.value.slice(input.selectionStart, input.selectionEnd)),
+  ).toBe(python);
+
+  await page.locator("#test-fixtures summary").click();
+  await page.locator("#draft-save").check();
+  await expect(page.locator("#draft-status")).toContainText("Draft saved in this browser.");
+  await page.reload();
+  await expect(editor).toHaveValue("start\n3 uppercase letters\nend");
+  await expect(copy).toBeEnabled();
+  await expect(manual).toBeHidden();
+  await copy.click();
+  await expect.poll(() => page.evaluate(() => window.copiedPattern)).toBe(python);
+
+  await page.locator("#workspace-input").fill('start\n"A"\nend');
+  await page.locator("#workspace-kind").selectOption("rules");
+  await page.locator("#workspace-open").click();
+  await page.getByRole("button", { name: "Copy regex ↗" }).click();
+  await expect.poll(() => page.evaluate(() => window.copiedPattern)).toBe("/^A$/u");
 });
 
 test("copy button places the real generated regex on the clipboard", async ({ page, context }) => {
@@ -2763,4 +2861,29 @@ test("empty rules prompt for input without marking the examples as errors", asyn
   await editor.fill('start "ABC"\n3 digits\nend');
   await expect(page.locator("#test-summary")).toHaveText("4 of 4 examples behave as expected");
   await expect(page.locator("#test-summary")).toHaveAttribute("data-state", "success");
+});
+
+test("workshop reads the original even when translation cannot replace the rules", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const editor = page.locator("#rules-input");
+  const original = await editor.inputValue();
+  await page.locator("#reverse-translator > summary").click();
+  const field = page.locator("#reverse-regex");
+  await field.fill(String.raw`const letter = new RegExp("^\\141$");`);
+  await page.locator("#reverse-button").click();
+  await expect(page.locator("#reverse-reading-summary")).toHaveText('The whole text must be "a".');
+  await expect(editor).toHaveValue(original);
+  await expect(page.locator("#reverse-reading-fragments code")).toHaveText([
+    "^",
+    String.raw`\141`,
+    "$",
+  ]);
+  await field.fill(String.raw`pin = r'^\d{4}$'`);
+  await page.locator("#reverse-button").click();
+  await expect(page.locator("#reverse-reading-summary")).toHaveText(
+    "The whole text must be 4 digits. Read as JavaScript.",
+  );
+  await expect(editor).toHaveValue("start\n4 digit\nend");
 });

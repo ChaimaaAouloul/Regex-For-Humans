@@ -2,11 +2,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { compile } from "../../index.js";
-
-const { version } = JSON.parse(
-  readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
-);
+import { exportRegex } from "../../index.js";
+import { readFixtureLink, readingFragment, readReadingLink } from "../../web/fixtures.js";
 
 const stylesheetVersion = createHash("sha256")
   .update(readFileSync(new URL("../../site/styles.css", import.meta.url)))
@@ -22,18 +19,19 @@ const workshopPreviewVersion = createHash("sha256")
 const workshopPreviewWidth = workshopPreview.readUInt32BE(16);
 const workshopPreviewHeight = workshopPreview.readUInt32BE(20);
 
-test("homepage links the published npm preview with its install command and Node requirement", async ({
+const recipes = JSON.parse(
+  readFileSync(new URL("../fixtures/product-scenarios.json", import.meta.url), "utf8"),
+);
+
+test("homepage links the npm package with its default install command and Node requirement", async ({
   page,
 }) => {
   await page.goto("/");
-  const install = page.locator(".npm-install");
-  await expect(install).toBeVisible();
-  await expect(install.locator("code")).toHaveText("npm install regex-for-humans@preview");
-  await expect(install.getByRole("link", { name: "Get the npm preview ↗" })).toHaveAttribute(
-    "href",
-    `https://www.npmjs.com/package/regex-for-humans/v/${version}`,
-  );
-  await expect(install).toContainText("Library + CLI · Node.js 22+");
+  await expect(page.locator("#install-command")).toHaveText("npm install regex-for-humans");
+  await expect(page.locator("#install-hint")).toContainText("Node.js 22+");
+  await expect(
+    page.locator("#install-hint").getByRole("link", { name: "npm package ↗" }),
+  ).toHaveAttribute("href", "https://www.npmjs.com/package/regex-for-humans");
 });
 
 test("homepage points readers to the complete complex examples included in the workshop", async ({
@@ -62,29 +60,106 @@ test("homepage requests its current stylesheet and bypasses an obsolete cached s
     stylesheets.push(url);
     if (url.searchParams.get("v") === stylesheetVersion) await route.continue();
     else
-      await route.fulfill({ contentType: "text/css", body: "body { background: rgb(0, 0, 0); }" });
+      await route.fulfill({ contentType: "text/css", body: "body { background: rgb(1, 2, 3); }" });
   });
   await page.goto("/");
-  await expect(page.locator("#demo-input")).toBeEnabled();
+  await expect(page.locator("#pg-text")).toBeEnabled();
   expect(stylesheets).toHaveLength(1);
   expect(stylesheets[0].searchParams.get("v")).toBe(stylesheetVersion);
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(page.locator("body")).not.toHaveCSS("background-color", "rgb(1, 2, 3)");
 });
 
-test("homepage removes decorative motion when reduced motion is requested", async ({ page }) => {
+test("the reading is visible immediately when reduced motion is requested", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await expect(page.locator("#demo-input")).toBeEnabled();
+  await expect(page.locator("#pg-text")).toBeEnabled();
+  await expect(page.locator("#pg-fragments .frag-text").first()).toBeVisible();
   const motion = await page.evaluate(() => ({
-    animation: getComputedStyle(document.querySelector("#demo-line td")).animationName,
-    transition: getComputedStyle(document.querySelector(".recipe-card")).transitionDuration,
+    fragment: getComputedStyle(document.querySelector("#pg-fragments li")).animationName,
+    card: getComputedStyle(document.querySelector(".pg-examples .chip")).transitionDuration,
   }));
-  expect(motion).toEqual({ animation: "none", transition: "0s" });
+  expect(motion).toEqual({ fragment: "none", card: "0s" });
 });
 
-const recipes = JSON.parse(
-  readFileSync(new URL("../fixtures/product-scenarios.json", import.meta.url), "utf8"),
-);
+test("the first screen is ready to read and handles a long pattern pasted outside a field", async ({
+  page,
+  viewport,
+}) => {
+  await page.goto("/");
+  await expect(page.locator("#mode-read")).toHaveAttribute("aria-selected", "true");
+  const field = page.getByRole("textbox", { name: "Paste a regex", exact: true });
+  await expect(field).toBeInViewport();
+  if (viewport.width >= 760) await expect(field).toBeFocused();
+  const pattern = String.raw`/^([A-Z]{3})-([0-9]{5,})\/(?:[a-z][a-z0-9_-]{1,14})(?:\.[A-Z]{2,6})?(?:@[A-Z]{2})?$/i`;
+  await page.evaluate((value) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", value);
+    document.body.dispatchEvent(
+      new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }),
+    );
+  }, pattern);
+  await expect(field).toHaveValue(pattern);
+  await page.locator("#pg-text").fill("ABC-12345/mode.TXT@EU");
+  await expect(page.locator("#pg-verdict")).toHaveText("✓ Match");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("the starter regex reveals why a dot accepts x and tests the literal-dot edit", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const text = page.locator("#pg-text");
+  await expect(page.locator("#pg-regex-input")).toHaveValue(String.raw`/^\d+.\d{2}$/u`);
+  await expect(text).toBeInViewport();
+  await expect(text).toHaveValue("12x34");
+  await expect(page.locator("#pg-verdict")).toHaveText("✓ Match");
+  const workshopCases = () =>
+    page
+      .locator("#pg-open")
+      .evaluate((link) => new URL(link.href).hash)
+      .then((hash) => readFixtureLink(hash)?.cases);
+  expect(await workshopCases()).toEqual([{ text: "12x34", expected: true }]);
+  const link = await page.locator("#pg-reading-link").inputValue();
+  expect(readReadingLink(new URL(link).hash)).toEqual({
+    pattern: String.raw`/^\d+.\d{2}$/u`,
+    text: "12x34",
+  });
+  await page.getByRole("button", { name: "Require a decimal point", exact: true }).click();
+  await expect(page.locator("#pg-rules")).toBeFocused();
+  await expect(page.locator("#pg-regex-text")).toHaveText(String.raw`^\d+\.\d{2}$`);
+  await expect(page.locator("#pg-verdict")).toHaveText("× No match");
+  await expect(page.locator("#pg-trace")).toContainText("matched “12”");
+  expect(await workshopCases()).toEqual([{ text: "12x34", expected: false }]);
+  await expect(page.getByRole("button", { name: "Try 12x34 (expected no match)" })).toBeVisible();
+  await text.fill("12.34");
+  await expect(page.locator("#pg-verdict")).toHaveText("✓ Match");
+  expect(await workshopCases()).toEqual([{ text: "12.34", expected: true }]);
+  await expect(page.locator("#how .proof-pattern")).toHaveText([
+    String.raw`/^\d+.\d{2}$/u`,
+    String.raw`/^\d+\.\d{2}$/u`,
+  ]);
+});
+
+test("reader and export tabs work with arrow keys", async ({ page }) => {
+  await page.goto("/");
+  const read = page.getByRole("tab", { name: "Read regex" });
+  const write = page.getByRole("tab", { name: "Edit rules" });
+  await expect(read).toHaveAttribute("aria-selected", "true");
+  await read.focus();
+  await read.press("ArrowRight");
+  await expect(write).toBeFocused();
+  await expect(write).toHaveAttribute("aria-selected", "true");
+  await write.press("ArrowLeft");
+  await expect(read).toBeFocused();
+  await expect(read).toHaveAttribute("aria-selected", "true");
+
+  const python = page.getByRole("tab", { name: "Python", exact: true });
+  await python.focus();
+  await python.press("ArrowLeft");
+  const typescript = page.getByRole("tab", { name: "TypeScript", exact: true });
+  await expect(typescript).toBeFocused();
+  await expect(page.locator("#export-output")).toHaveAccessibleName("TypeScript");
+});
 
 test("homepage exposes a working, dimensioned social preview", async ({ page }) => {
   await page.goto("/");
@@ -101,18 +176,13 @@ test("homepage exposes a working, dimensioned social preview", async ({ page }) 
     "content",
     "summary_large_image",
   );
-  const image = page.locator('meta[property="og:image"]');
-  await expect(image).toHaveAttribute(
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
     "content",
     "https://othmaneblial.github.io/Regex-For-Humans/assets/social-card.png",
   );
   await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute(
     "content",
     "https://othmaneblial.github.io/Regex-For-Humans/assets/social-card.png",
-  );
-  await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute(
-    "content",
-    /plain-English gloss/u,
   );
   await expect(page.locator('meta[property="og:image:width"]')).toHaveAttribute("content", "1200");
   await expect(page.locator('meta[property="og:image:height"]')).toHaveAttribute("content", "630");
@@ -126,14 +196,14 @@ test("homepage exposes a working, dimensioned social preview", async ({ page }) 
 
 test("homepage uses the current, dimensioned workshop screenshot", async ({ page }) => {
   await page.goto("/");
-  const image = page.locator(".workshop-preview img");
+  const image = page.locator(".workshop-shot img");
   await expect(image).toHaveAttribute(
     "src",
     `./assets/workshop-preview.png?v=${workshopPreviewVersion}`,
   );
   await expect(image).toHaveAttribute("width", String(workshopPreviewWidth));
   await expect(image).toHaveAttribute("height", String(workshopPreviewHeight));
-  await expect(image).toHaveAttribute("alt", /recipe list/u);
+  await expect(image).toHaveAttribute("alt", /paste field.*generated regex/u);
   await image.scrollIntoViewIfNeeded();
   await expect
     .poll(() => image.evaluate((element) => element.naturalWidth))
@@ -190,77 +260,17 @@ test("homepage waits for its app before enabling controls or claiming a match", 
   try {
     await page.goto("/", { waitUntil: "commit" });
     await started;
-    await expect(page.locator("#demo-input")).toBeDisabled();
-    await expect(page.locator("#demo-result")).toHaveText("Not checked");
+    await expect(page.locator("#pg-text")).toBeDisabled();
+    await expect(page.locator("#pg-verdict")).toHaveText("Not checked");
+    const exportTabs = page.locator("#export-tabs").getByRole("tab");
+    for (const tab of await exportTabs.all()) await expect(tab).toBeDisabled();
     for (const button of await page.locator("[data-copy]").all())
       await expect(button).toBeDisabled();
-    await expect(
-      page.locator(".hero-actions").getByRole("link", { name: "Open the workshop" }),
-    ).toBeVisible();
+    await expect(page.locator("#pg-open")).toBeVisible();
     release();
-    await expect(page.locator("#demo-input")).toBeEnabled();
-    await expect(page.locator("#demo-result")).toHaveText("✓ Match");
-  } finally {
-    release();
-  }
-});
-
-test("homepage copies static patterns while its compiler loads, then enables matching", async ({
-  page,
-}) => {
-  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
-  await page.clock.pauseAt(new Date("2026-01-01T00:01:00Z"));
-  let release;
-  const pending = new Promise((resolve) => {
-    release = resolve;
-  });
-  let requested;
-  const started = new Promise((resolve) => {
-    requested = resolve;
-  });
-  await page.route("**/workshop/index.js*", async (route) => {
-    requested();
-    await pending;
-    await route.continue();
-  });
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, "clipboard", {
-      value: {
-        writeText: async (text) => {
-          window.copiedText = text;
-        },
-      },
-    });
-  });
-  try {
-    await page.goto("/", { waitUntil: "domcontentloaded" });
-    await started;
-    await expect(page.locator("#demo-input")).toBeDisabled();
-    await expect(page.locator("#demo-result")).toHaveText("Loading…");
-    await expect(page.locator("#demo-result")).not.toHaveAttribute("data-match", /.+/);
-    await expect(page.locator('[data-recipe="hex-color"]')).toBeDisabled();
-    for (const target of ["rules-code", "regex-code"]) {
-      await page.locator(`[data-copy="${target}"]`).click();
-      await expect(page.locator(`[data-copy="${target}"]`)).toHaveText("Copied ✓");
-      expect(await page.evaluate(() => window.copiedText)).toBe(
-        await page.locator(`#${target}`).textContent(),
-      );
-    }
-    await page.evaluate(() => {
-      navigator.clipboard.writeText = () =>
-        new Promise((resolve) => {
-          window.finishLoadingCopy = resolve;
-        });
-    });
-    await page.locator('[data-copy="regex-code"]').click();
-    release();
-    await expect(page.locator("#demo-input")).toBeEnabled();
-    await expect(page.locator("#demo-result")).toHaveText("✓ Match");
-    await page.locator("#demo-input").fill("not a hex color");
-    await expect(page.locator("#demo-result")).toHaveText("× No match");
-    await expect(page.locator('[data-recipe="hex-color"]')).toBeEnabled();
-    await page.evaluate(() => window.finishLoadingCopy());
-    await expect(page.locator('[data-copy="regex-code"]')).toHaveText("Copied ✓");
+    await expect(page.locator("#pg-text")).toBeEnabled();
+    for (const tab of await exportTabs.all()) await expect(tab).toBeEnabled();
+    await expect(page.locator("#pg-verdict")).toHaveText("✓ Match");
   } finally {
     release();
   }
@@ -274,6 +284,7 @@ test("a failed homepage compiler keeps copy and workshop navigation available an
   await page.route("**/workshop/index.js*", (route) => route.abort());
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
       value: {
         writeText: async (text) => {
           window.copiedText = text;
@@ -282,38 +293,24 @@ test("a failed homepage compiler keeps copy and workshop navigation available an
     });
   });
   await page.goto("/");
-  await expect(page.locator("#demo-input")).toBeDisabled();
-  await expect(page.locator("#demo-result")).toHaveText("Demo unavailable");
-  await expect(page.locator("#demo-note")).toContainText("The demo couldn't load");
-  await expect(page.locator('[data-recipe="hex-color"]')).toBeDisabled();
-  for (const target of ["rules-code", "regex-code"]) {
-    await page.locator(`[data-copy="${target}"]`).click();
-    await expect(page.locator(`[data-copy="${target}"]`)).toHaveText("Copied ✓");
-    expect(await page.evaluate(() => window.copiedText)).toBe(
-      await page.locator(`#${target}`).textContent(),
-    );
-  }
-  await expect(page.locator("#demo-open")).toHaveAttribute("href", "./workshop/?example=hex-color");
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    await Promise.all(document.getAnimations().map((animation) => animation.finished));
-  });
-  expect(
-    (
-      await new AxeBuilder({ page })
-        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-        .analyze()
-    ).violations,
-  ).toEqual([]);
+  await expect(page.locator("#pg-text")).toBeDisabled();
+  await expect(page.locator("#pg-verdict")).toHaveText("Demo unavailable");
+  await expect(page.locator("#pg-trace")).toContainText("The live compiler could not load");
+  await expect(page.locator('[data-example="hex-color"]')).toBeDisabled();
+  await expect(page.locator("#pg-read-status")).toContainText("The whole text must be");
+  const copy = page.locator('[data-copy="pg-regex-text"]');
+  await copy.click();
+  await expect(copy).toHaveText("Copied ✓");
+  await expect(page.locator("#pg-open")).toHaveAttribute("href", "./workshop/");
   expect(errors).toEqual([]);
   await page.unroute("**/workshop/index.js*");
   await page.reload();
-  await expect(page.locator("#demo-input")).toBeEnabled();
-  await expect(page.locator("#demo-result")).toHaveText("✓ Match");
-  await expect(page.locator('[data-recipe="hex-color"]')).toBeEnabled();
+  await expect(page.locator("#pg-text")).toBeEnabled();
+  await expect(page.locator("#pg-verdict")).toHaveText("✓ Match");
+  await expect(page.locator('[data-example="hex-color"]')).toBeEnabled();
 });
 
-test("homepage without JavaScript keeps readable patterns and explains the inactive demo", async ({
+test("homepage without JavaScript keeps readable patterns and explains the inactive playground", async ({
   browser,
   baseURL,
   viewport,
@@ -322,186 +319,169 @@ test("homepage without JavaScript keeps readable patterns and explains the inact
   try {
     const page = await context.newPage();
     await page.goto(baseURL);
-    await expect(page.locator("#demo-input")).toBeDisabled();
-    await expect(page.locator("#demo-result")).toHaveText("Not checked");
-    await expect(page.locator("noscript p")).toContainText("The demo needs JavaScript");
-    await expect(page.locator("#regex-code")).toHaveText("/^#[0-9A-Fa-f]{6}$/u");
+    await expect(page.locator("#pg-text")).toBeDisabled();
+    await expect(page.locator("#pg-verdict")).toHaveText("Not checked");
+    await expect(page.locator("noscript p")).toContainText("The playground needs JavaScript");
+    await expect(page.locator("#pg-regex")).toHaveText(String.raw`/^\d+.\d{2}$/u`);
     for (const button of await page.locator("[data-copy]").all())
       await expect(button).toBeDisabled();
-    await expect(
-      page.locator(".hero-actions").getByRole("link", { name: "Open the workshop" }),
-    ).toBeVisible();
+    await expect(page.locator("#pg-open")).toBeVisible();
   } finally {
     await context.close();
   }
 });
 
-test("homepage requests a versioned compiler and skips an obsolete cached module", async ({
+test("playground examples, live editing, fragment trace, and reverse Regex -> English mode all work", async ({
   page,
 }) => {
-  const compilerUrls = [];
-  const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.route("**/workshop/index.js*", async (route) => {
-    const url = new URL(route.request().url());
-    compilerUrls.push(url);
-    if (url.searchParams.has("v")) await route.continue();
-    else {
-      await route.fulfill({
-        contentType: "text/javascript",
-        body: 'export function compile() { throw new Error("Obsolete cached compiler"); } export function toRegExp() {}',
-      });
-    }
-  });
   await page.goto("/");
-  const appUrl = new URL(
-    await page.locator('script[type="module"]').getAttribute("src"),
-    page.url(),
-  );
-  expect(compilerUrls).toHaveLength(1);
-  expect(compilerUrls[0].search).toBe(appUrl.search);
-  expect(appUrl.searchParams.get("v")).toMatch(/^[\da-f]{12}$/u);
-  await expect(page.locator('[data-recipe="hex-color"]')).toBeEnabled();
-  await page.locator("#demo-input").fill("#badbad");
-  await expect(page.locator("#demo-result")).toHaveText("✓ Match");
-  await page.locator("#demo-input").fill("#bad");
-  await expect(page.locator("#demo-result")).toHaveText("× No match");
-  expect(errors).toEqual([]);
-});
+  await expect(page.locator("#pg-text")).toBeEnabled();
 
-test("homepage demo requests literal text entry and preserves typed case", async ({ page }) => {
-  await page.goto("/");
-  const recipe = page.locator('[data-recipe="prefixed-identifier"]');
-  await expect(recipe).toBeEnabled();
-  await recipe.click();
-  const input = page.locator("#demo-input");
-  for (const [attribute, value] of [
-    ["spellcheck", "false"],
-    ["autocomplete", "off"],
-    ["autocapitalize", "off"],
-    ["autocorrect", "off"],
+  for (const id of [
+    "hex-color",
+    "calendar-date",
+    "semantic-version",
+    "log-fields",
+    "ipv4-address",
+    "repeated-word",
   ]) {
-    await expect(input).toHaveAttribute(attribute, value);
-  }
-  await input.fill("");
-  await input.pressSequentially("abc123");
-  await expect(input).toHaveValue("abc123");
-  await expect(page.locator("#demo-result")).toHaveText("× No match");
-  await input.fill("");
-  await input.pressSequentially("ABC123");
-  await expect(input).toHaveValue("ABC123");
-  await expect(page.locator("#demo-result")).toHaveText("✓ Match");
-});
-
-test("homepage keeps oversized demo input and validates its limit without testing a prefix", async ({
-  page,
-}) => {
-  await page.goto("/");
-  const version = page.locator('[data-recipe="version-shape"]');
-  await expect(version).toBeEnabled();
-  await version.click();
-  const input = page.locator("#demo-input");
-  const result = page.locator("#demo-result");
-  const valid = `${"1".repeat(76)}.2.3`;
-  const oversized = `${valid}BBB`;
-  const compiled = compile(await page.locator("#rules-code").textContent());
-  const expression = new RegExp(compiled.source, compiled.flags);
-  expect(valid.length).toBe(80);
-  expect(expression.test(valid)).toBe(true);
-  expect(expression.test(oversized)).toBe(false);
-  await input.fill("");
-  await input.focus();
-  await page.keyboard.insertText(oversized);
-  await expect(input).toHaveValue(oversized);
-  await expect(input).toHaveAttribute("aria-invalid", "true");
-  await expect(result).toHaveText("Too long");
-  await expect(result).toHaveAttribute("data-match", "invalid");
-  const limits =
-    "Demo limit: 80 UTF-16 code units. Longer input is kept but cannot be tested. The workshop accepts up to 2,048.";
-  await expect(page.locator("#demo-limits")).toBeVisible();
-  await expect(input).toHaveAccessibleDescription(`${limits} Too long`);
-  await page.evaluate(() =>
-    Promise.all(document.getAnimations().map((animation) => animation.finished)),
-  );
-  const viewport = page.viewportSize();
-  for (const width of [viewport.width, 320]) {
-    await page.setViewportSize({ width, height: viewport.height });
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-    ).toBe(true);
-    const check = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-      .analyze();
-    expect(
-      check.violations.map(({ id, nodes }) => ({
-        id,
-        nodes: nodes.map(({ target, failureSummary }) => ({ target, failureSummary })),
-      })),
-    ).toEqual([]);
-  }
-  await input.fill(valid);
-  await expect(input).toHaveValue(valid);
-  await expect(input).toHaveAttribute("aria-invalid", "false");
-  await expect(result).toHaveText("✓ Match");
-  await input.fill("");
-  await input.focus();
-  await page.keyboard.insertText("🧠".repeat(41));
-  await expect(input).toHaveValue("🧠".repeat(41));
-  await expect(input).toHaveAttribute("aria-invalid", "true");
-  await expect(result).toHaveText("Too long");
-  await input.fill("🧠".repeat(40));
-  await expect(input).toHaveValue("🧠".repeat(40));
-  await expect(input).toHaveAttribute("aria-invalid", "false");
-  await expect(result).toHaveText("× No match");
-  await page.locator('[data-recipe="hex-color"]').click();
-  await expect(input).toHaveValue("#ff6b6b");
-  await expect(input).toHaveAttribute("aria-invalid", "false");
-  await expect(result).toHaveText("✓ Match");
-});
-
-test("landing recipes compile with the real library and copy the current rules and regex", async ({
-  page,
-}) => {
-  await page.goto("/");
-  for (const id of ["hex-color", "prefixed-identifier", "version-shape"]) {
     const recipe = recipes.find((item) => item.id === id);
-    const button = page.locator(`[data-recipe="${id}"]`);
-    await expect(button).toBeEnabled();
-    await button.click();
-    await expect(button).toHaveAttribute("aria-pressed", "true");
-    const compiled = compile(recipe.rules);
-    const literal = `/${compiled.source}/${compiled.flags}`;
-    await expect(page.locator("#rules-code")).toHaveText(recipe.rules);
-    await expect(page.locator("#demo-note")).toHaveText(recipe.note);
-    await expect(page.locator("#regex-code")).toHaveText(literal);
-    await expect(page.locator("#demo-result")).toHaveText("✓ Match");
-    await page.locator("#demo-input").fill(recipe.negative[0]);
-    await expect(page.locator("#demo-result")).toHaveText("× No match");
-    await page.locator("#demo-input").fill(recipe.positive[0]);
-    await expect(page.locator("#demo-result")).toHaveText("✓ Match");
-    await expect(page.locator("#demo-open")).toHaveAttribute("href", `./workshop/?example=${id}`);
-    await page.evaluate(() => {
-      window.copiedText = "";
-      Object.defineProperty(navigator, "clipboard", {
-        configurable: true,
-        value: {
-          writeText: async (text) => {
-            window.copiedText = text;
-          },
-        },
-      });
-    });
-    for (const [target, text] of [
-      ["rules-code", recipe.rules],
-      ["regex-code", literal],
-    ]) {
-      await page.locator(`[data-copy="${target}"]`).click();
-      await expect.poll(() => page.evaluate(() => window.copiedText)).toBe(text);
-    }
+    const chip = page.locator(`[data-example="${id}"]`);
+    await expect(chip).toBeEnabled();
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#pg-rules")).toHaveValue(recipe.rules);
+    await expect(page.locator("#pg-regex-text")).toHaveText(recipe.source);
+    await expect(page.locator("#pg-verdict")).toHaveText("✓ Match");
+    await expect(page.locator("#pg-open")).toHaveAttribute("href", `./workshop/?example=${id}`);
+    await page.locator("#pg-text").fill(recipe.negative[0]);
+    await expect(page.locator("#pg-verdict")).toHaveText("× No match");
+    await page.locator("#pg-text").fill(recipe.positive[0]);
+    await expect(page.locator("#pg-verdict")).toHaveText("✓ Match");
   }
+
+  // Live editing + diagnostics
+  await page.locator("#pg-rules").fill('start "ORD-"\n4 digits\nend');
+  await expect(page.locator("#pg-regex-text")).toHaveText("^ORD-\\d{4}$");
+  await expect(page.locator("#pg-open")).toHaveAttribute("href", /\/workshop\/#tests=/u);
+  await page.locator("#pg-text").fill("ORD-42");
+  await expect(page.locator("#pg-verdict")).toHaveText("× No match");
+  await expect(page.locator("#pg-trace")).toContainText("4 digits");
+
+  await page.locator("#pg-rules").fill("not a valid rule");
+  await expect(page.locator("#pg-error")).toBeVisible();
+  await expect(page.locator("#pg-error")).toContainText("Line 1");
+  await expect(page.locator("#pg-verdict")).toHaveText("Fix rule error");
+
+  // Oversized test text limit
+  await page.locator('[data-example="hex-color"]').click();
+  await page.locator("#pg-text").fill("a".repeat(2005));
+  await expect(page.locator("#pg-verdict")).toHaveText("Too long");
+  await expect(page.locator("#pg-text")).toHaveAttribute("aria-invalid", "true");
+
+  // Bidirectional Regex -> English mode
+  await page.locator("#mode-read").click();
+  await expect(page.locator("#pg-read")).toBeVisible();
+  await expect(page.locator("#pg-rules")).toHaveAttribute("readonly", "");
+  await page.locator("#pg-regex-input").fill(String.raw`/^\d{3}-\d{4}$/`);
+  await expect(page.locator("#pg-rules")).toHaveValue('start\n3 digit\n"-"\n4 digit\nend');
+  await expect(page.locator("#pg-regex-text")).toHaveText(String.raw`^\d{3}-\d{4}$`);
+  await page.locator("#pg-text").fill("555-1234");
+  await expect(page.locator("#pg-verdict")).toHaveText("✓ Match");
+
+  await page.locator("#pg-regex-input").fill(String.raw`/a\-b/`);
+  await expect(page.locator("#pg-regex-input")).toHaveAttribute("aria-invalid", "false");
+  await expect(page.locator("#pg-regex-text")).toHaveText(String.raw`a\-b`);
+  await expect(page.locator("#pg-rules")).toHaveValue('"a-b"');
+
+  await page.locator("#pg-regex-input").fill("/^.$/");
+  await expect(page.locator("#pg-read-status")).toContainText("emoji");
+  await page.locator("#pg-text").fill("😀");
+  await expect(page.locator("#pg-verdict")).toHaveText("× No match");
+  await page.locator("#mode-write").click();
+  await expect(page.locator("#pg-verdict")).toHaveText("✓ Match");
 });
 
-test("landing is accessible at desktop, mobile and 320px, with working workshop links and assets", async ({
+test("live 9-language export tabs emit readable code and honest refusals", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#pg-text")).toBeEnabled();
+  const priceRules = "start\none or more digits\nany character\n2 digits\nend";
+
+  for (const target of [
+    "javascript",
+    "typescript",
+    "python",
+    "rust",
+    "go",
+    "java",
+    "csharp",
+    "php",
+    "ruby",
+  ]) {
+    await page.locator(`#export-tabs [data-target="${target}"]`).click();
+    const exported = exportRegex(priceRules, { target });
+    await expect(page.locator("#export-engine")).toHaveText(exported.engine);
+    await expect(page.locator("#export-code")).toHaveText(exported.code);
+    await expect(page.locator("#export-code")).not.toContainText("\\u0023");
+  }
+
+  // Repeated word contains a backreference, which Go/Rust honestly refuse.
+  await page.locator('[data-example="repeated-word"]').click();
+  await page.locator('#export-tabs [data-target="go"]').click();
+  await expect(page.locator(".export-pre")).toHaveClass(/is-error/u);
+  await expect(page.locator("#export-code")).toContainText("backreference");
+});
+
+test("recipe cards cover every shared recipe, filter by category, and open in the workshop", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Browse regex recipes ↗" }).click();
+  await expect(page).toHaveURL(/\/recipes\.html$/u);
+  const cards = page.locator("#recipe-grid > li");
+  await expect(cards).toHaveCount(recipes.length);
+  const ids = await page
+    .locator(".recipe-card")
+    .evaluateAll((els) => els.map((el) => new URL(el.href).searchParams.get("example")));
+  expect(ids.sort()).toEqual(recipes.map((recipe) => recipe.id).sort());
+
+  for (const group of ["ids", "dates", "text", "captures"]) {
+    await page.locator(`.recipe-filter [data-group="${group}"]`).click();
+    const visibleCount = await page.locator("#recipe-grid > li:not([hidden])").count();
+    expect(visibleCount).toBeGreaterThan(0);
+    expect(visibleCount).toBeLessThan(recipes.length);
+  }
+  await page.locator('.recipe-filter [data-group=""]').click();
+  await expect(page.locator("#recipe-grid > li:not([hidden])")).toHaveCount(recipes.length);
+  const search = page.getByRole("searchbox", { name: "Search recipes" });
+  await search.fill("duplicate lines");
+  await expect(page.locator("#recipe-grid > li:not([hidden])")).toHaveCount(1);
+  await expect(page.locator("#recipe-grid > li:not([hidden]) a")).toHaveAttribute(
+    "href",
+    "./workshop/?example=duplicate-line",
+  );
+  await search.fill("");
+
+  await page.locator('.recipe-card[href*="calendar-date"]').click();
+  expect(new URL(page.url()).searchParams.get("example")).toBe("calendar-date");
+  await expect(page.locator("#regex-output")).toHaveText(
+    `/${recipes.find((r) => r.id === "calendar-date").source}/u`,
+  );
+});
+
+test("homepage failure demo opens the exact mismatch in the isolated workshop tester", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Try the failed test ↗" }).click();
+  await expect(page.locator("#rules-input")).toHaveValue('start\n"INV-"\n5 or more digits\nend');
+  const row = page.locator(".test-row").first();
+  await expect(row.locator("textarea")).toHaveValue("INV-20A7");
+  await row.getByRole("button", { name: "Check this mismatch" }).click();
+  await expect(row.locator(".match-diagnosis")).toContainText('Got as far as "INV-20"');
+});
+
+test("homepage theme toggle, accessibility and responsiveness pass in dark and light themes at 1280px and 320px", async ({
   page,
 }) => {
   const failed = [];
@@ -510,462 +490,43 @@ test("landing is accessible at desktop, mobile and 320px, with working workshop 
     if (response.status() >= 400) failed.push(response.url());
   });
   page.on("pageerror", (error) => errors.push(error.message));
+
   await page.goto("/");
-  await expect(page.locator('[data-recipe="hex-color"]')).toBeEnabled();
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    await Promise.all(document.getAnimations().map((animation) => animation.finished));
-  });
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
-  const viewport = page.viewportSize();
-  for (const width of [viewport.width, 320]) {
-    await page.setViewportSize({ width, height: viewport.height });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-      true,
-    );
-    for (const button of await page.locator("[data-copy]").all())
-      await expect(button).toBeVisible();
-    const results = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-      .analyze();
-    expect(
-      results.violations.map((item) => ({
-        id: item.id,
-        nodes: item.nodes.map((node) => node.target),
-      })),
-    ).toEqual([]);
+  await expect(page.locator("#pg-text")).toBeEnabled();
+  const skip = page.getByRole("link", { name: "Skip to content" });
+  await skip.focus();
+  await expect(skip).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#main")).toBeFocused();
+  await page.locator('[data-example="calendar-date"]').click();
+
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((t) => {
+      document.documentElement.dataset.theme = t;
+    }, theme);
+    for (const width of [1280, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      ).toBe(true);
+      const audit = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+        .analyze();
+      expect(audit.violations).toEqual([]);
+    }
   }
-  await page.locator('.recipe-card[href*="hex-color"]').click();
-  await expect(page.locator("#regex-output")).toHaveText("/^#[0-9A-Fa-f]{6}$/u");
-  await page.getByRole("link", { name: /Read the syntax/ }).click();
+
+  // Verify theme toggle button persists choice across reload
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const before = await page.locator("html").getAttribute("data-theme");
+  await page.locator("#theme-toggle").click();
+  const after = await page.locator("html").getAttribute("data-theme");
+  expect(after).not.toBe(before);
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", after);
+
   expect(errors).toEqual([]);
   expect(failed).toEqual([]);
-});
-
-test("the initial hex demo still works when extra recipes cannot load", async ({ page }) => {
-  await page.route("**/product-scenarios.json*", (route) => route.abort());
-  await page.goto("/");
-  await expect(page.locator("#demo-note")).toContainText("Extra recipes couldn't load");
-  await page.locator("#demo-input").fill("#xyzxyz");
-  await expect(page.locator("#demo-result")).toHaveText("× No match");
-  await expect(page.locator("#demo-open")).toHaveAttribute("href", "./workshop/?example=hex-color");
-});
-
-test("malformed homepage recipes preserve the initial demo and recover on reload", async ({
-  page,
-}) => {
-  const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, "clipboard", {
-      value: {
-        writeText: async (text) => {
-          window.copiedText = text;
-        },
-      },
-    });
-  });
-  let payload;
-  await page.route("**/product-scenarios.json*", (route) => route.fulfill({ json: payload }));
-  const hex = recipes.find((recipe) => recipe.id === "hex-color");
-  const literal = `/${hex.source}/${hex.flags}`;
-  const malformed = [
-    null,
-    {},
-    [],
-    [null],
-    ...[
-      { note: null },
-      { positive: [] },
-      { positive: [null] },
-      { negative: null },
-      { rules: "unsupported recipe rule" },
-    ].map((patch) =>
-      recipes.map((recipe) => (recipe.id === "version-shape" ? { ...recipe, ...patch } : recipe)),
-    ),
-  ];
-  for (payload of malformed) {
-    await page.goto("/");
-    await expect(page.locator("#demo-note")).toContainText("Extra recipes couldn't load");
-    for (const button of await page.locator("[data-recipe]").all())
-      await expect(button).toBeDisabled();
-    await expect(page.locator("#rules-code")).toHaveText(hex.rules);
-    await expect(page.locator("#regex-code")).toHaveText(literal);
-    await expect(page.locator("#demo-open")).toHaveAttribute(
-      "href",
-      "./workshop/?example=hex-color",
-    );
-    await page.locator("#demo-input").fill("#xyzxyz");
-    await expect(page.locator("#demo-result")).toHaveText("× No match");
-    await page.locator("#demo-input").fill("#12aBcF");
-    await expect(page.locator("#demo-result")).toHaveText("✓ Match");
-    await page.locator('[data-copy="regex-code"]').click();
-    await expect.poll(() => page.evaluate(() => window.copiedText)).toBe(literal);
-  }
-  await page.unroute("**/product-scenarios.json*");
-  await page.reload();
-  for (const id of ["hex-color", "prefixed-identifier", "version-shape"]) {
-    const recipe = recipes.find((item) => item.id === id);
-    const button = page.locator(`[data-recipe="${id}"]`);
-    await expect(button).toBeEnabled();
-    await button.click();
-    await expect(page.locator("#rules-code")).toHaveText(recipe.rules);
-    await expect(page.locator("#regex-code")).toHaveText(`/${recipe.source}/${recipe.flags}`);
-    await expect(page.locator("#demo-result")).toHaveText("✓ Match");
-  }
-  expect(errors).toEqual([]);
-});
-
-test("recipe cards cover every shared recipe and open editable shapes", async ({ page }) => {
-  await page.goto("/");
-  const ids = await page
-    .locator(".recipe-card")
-    .evaluateAll((cards) => cards.map((card) => new URL(card.href).searchParams.get("example")));
-  expect(ids.sort()).toEqual(recipes.map((recipe) => recipe.id).sort());
-  await expect(page.locator(".syntax-list")).toContainText("between 2 and 6 digits");
-  await expect(page.locator(".syntax-list")).toContainText("letters");
-  await expect(page.locator(".syntax-list")).toContainText("lowercase letters");
-  for (const id of [
-    "invoice-number",
-    "username-shape",
-    "mac-address-shape",
-    "uuid-shape",
-    "product-code-shape",
-    "time-shape",
-    "phone-shape",
-    "filename-shape",
-    "artifact-manifest",
-    "access-log",
-    "structured-event",
-    "semantic-version",
-    "unicode-word",
-    "replace-word",
-  ]) {
-    if (id !== "invoice-number") await page.goto("/");
-    const recipe = recipes.find((item) => item.id === id);
-    await page.locator(`.recipe-card[href*="${id}"]`).click();
-    expect(new URL(page.url()).searchParams.get("example")).toBe(id);
-    await expect(page.locator("#rules-input")).toHaveValue(recipe.rules);
-    await expect(page.locator("#regex-output")).toHaveText(`/${recipe.source}/${recipe.flags}`);
-    await expect(page.locator("#recipe-note")).toHaveText(recipe.note);
-    const count = recipe.positive.length + recipe.negative.length;
-    await expect(page.locator("#test-summary")).toHaveText(
-      `${count} of ${count} examples behave as expected`,
-    );
-  }
-});
-
-test("copying a second snippet keeps its feedback after the first timer expires", async ({
-  page,
-}) => {
-  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
-  await page.clock.pauseAt(new Date("2026-01-01T00:01:00Z"));
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: { writeText: async () => {} },
-    });
-  });
-  await page.goto("/");
-  await expect(page.locator('[data-recipe="hex-color"]')).toBeEnabled();
-  await page.locator('[data-copy="rules-code"]').click();
-  await page.clock.fastForward(1000);
-  await page.locator('[data-copy="regex-code"]').click();
-  await page.clock.fastForward(900);
-  await expect(page.locator("#copy-status")).toContainText("regex copied");
-  await page.clock.fastForward(1000);
-  await expect(page.locator("#copy-status")).toBeEmpty();
-  await expect(page.locator('[data-copy="regex-code"]')).toHaveText("Copy regex");
-});
-
-for (const timeout of [false, true]) {
-  test(`a homepage copy ${timeout ? "timeout" : "rejection"} preserves a newly focused input and selection`, async ({
-    page,
-  }) => {
-    await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
-    await page.clock.pauseAt(new Date("2026-01-01T00:01:00Z"));
-    await page.addInitScript(() => {
-      window.copyRequests = [];
-      Object.defineProperty(navigator, "clipboard", {
-        value: {
-          writeText: () =>
-            new Promise((resolve, reject) => window.copyRequests.push({ resolve, reject })),
-        },
-      });
-    });
-    await page.goto("/");
-    await expect(page.locator('[data-recipe="hex-color"]')).toBeEnabled();
-    const button = page.locator('[data-copy="regex-code"]');
-    const input = page.locator("#demo-input");
-    await button.focus();
-    await page.keyboard.press("Enter");
-    await input.focus();
-    await input.evaluate((element) => element.setSelectionRange(1, 3));
-    if (timeout) await page.clock.fastForward(1001);
-    else await page.evaluate(() => window.copyRequests[0].reject(new Error("Clipboard denied")));
-    await expect(page.locator("#copy-status")).toHaveText(
-      "Clipboard access is unavailable. Select the text to copy it.",
-    );
-    await expect(input).toBeFocused();
-    await expect(input).toHaveValue("#ff6b6b");
-    expect(
-      await input.evaluate((element) => [element.selectionStart, element.selectionEnd]),
-    ).toEqual([1, 3]);
-    await button.focus();
-    await page.keyboard.press("Enter");
-    await page.evaluate(() => window.copyRequests[1].resolve());
-    await expect(button).toHaveText("Copied ✓");
-    await expect(button).toBeFocused();
-  });
-}
-
-for (const unavailable of [true, false]) {
-  test(`homepage selects snippets for keyboard copying when clipboard access is ${unavailable ? "unavailable" : "blocked"}`, async ({
-    page,
-  }) => {
-    await page.addInitScript((unavailable) => {
-      window.copyEvents = [];
-      Object.defineProperty(navigator, "clipboard", {
-        value: unavailable
-          ? undefined
-          : {
-              writeText: async () => {
-                throw new Error("Clipboard access blocked");
-              },
-            },
-      });
-      document.addEventListener("copy", (event) => {
-        window.copyEvents.push(window.getSelection()?.toString());
-        event.preventDefault();
-      });
-    }, unavailable);
-    await page.goto("/");
-    for (const target of ["rules-code", "regex-code"]) {
-      const button = page.locator(`[data-copy="${target}"]`);
-      await expect(button).toBeEnabled();
-      const text = await page.locator(`#${target}`).textContent();
-      await button.focus();
-      await page.keyboard.press("Enter");
-      await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(text);
-      await expect(button).toBeFocused();
-      await expect(page.locator("#copy-status")).toHaveText(
-        "Clipboard access is unavailable. The text is selected; press your keyboard copy shortcut.",
-      );
-      await page.keyboard.press("ControlOrMeta+C");
-      expect(await page.evaluate(() => window.copyEvents.at(-1))).toBe(text);
-      await expect(button).toBeFocused();
-      await expect(button).toHaveText(target === "rules-code" ? "Copy rules" : "Copy regex");
-    }
-  });
-}
-
-test("a stalled copy clears old confirmation, offers manual copying and recovers", async ({
-  page,
-}) => {
-  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
-  await page.clock.pauseAt(new Date("2026-01-01T00:01:00Z"));
-  await page.addInitScript(() => {
-    window.stallCopy = false;
-    Object.defineProperty(navigator, "clipboard", {
-      value: {
-        writeText: () =>
-          window.stallCopy
-            ? new Promise((resolve) => {
-                window.finishStalledCopy = resolve;
-              })
-            : Promise.resolve(),
-      },
-    });
-  });
-  await page.goto("/");
-  await expect(page.locator('[data-recipe="hex-color"]')).toBeEnabled();
-  const button = page.locator('[data-copy="regex-code"]');
-  const status = page.locator("#copy-status");
-  await button.click();
-  await expect(button).toHaveText("Copied ✓");
-  await page.evaluate(() => {
-    window.stallCopy = true;
-  });
-  await button.click();
-  await page.clock.fastForward(1000);
-  await expect(status).toHaveText(
-    "Clipboard access is unavailable. The text is selected; press your keyboard copy shortcut.",
-  );
-  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(
-    await page.locator("#regex-code").textContent(),
-  );
-  await expect(button).toBeFocused();
-  await expect(button).toHaveText("Copy regex");
-  await page.evaluate(async () => {
-    window.finishStalledCopy();
-    await Promise.resolve();
-    window.stallCopy = false;
-  });
-  await expect(status).toContainText("The text is selected");
-  await page.locator('[data-recipe="prefixed-identifier"]').click();
-  await expect(status).toBeEmpty();
-  await button.click();
-  await expect(button).toHaveText("Copied ✓");
-  await expect(status).toHaveText("regex copied. Ready to paste!");
-});
-
-for (const success of [true, false]) {
-  test(`a newer copy keeps its feedback when an older request ${success ? "resolves" : "rejects"} for the same recipe`, async ({
-    page,
-  }) => {
-    await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
-    await page.clock.pauseAt(new Date("2026-01-01T00:01:00Z"));
-    await page.addInitScript(() => {
-      window.pendingCopies = [];
-      Object.defineProperty(navigator, "clipboard", {
-        value: {
-          writeText: () =>
-            new Promise((resolve, reject) => {
-              window.pendingCopies.push({ resolve, reject });
-            }),
-        },
-      });
-    });
-    await page.goto("/");
-    await expect(page.locator('[data-recipe="hex-color"]')).toBeEnabled();
-    const rules = page.locator('[data-copy="rules-code"]');
-    const regex = page.locator('[data-copy="regex-code"]');
-    const status = page.locator("#copy-status");
-    await rules.click();
-    await page.clock.fastForward(100);
-    await regex.click();
-    await page.evaluate(async () => {
-      window.pendingCopies[1].resolve();
-      await Promise.resolve();
-    });
-    await expect(regex).toHaveText("Copied ✓");
-    await expect(status).toHaveText("regex copied. Ready to paste!");
-    await page.evaluate(async (success) => {
-      const previous = window.pendingCopies[0];
-      if (success) previous.resolve();
-      else previous.reject(new Error("Clipboard access blocked"));
-      await Promise.resolve();
-    }, success);
-    await expect(rules).toHaveText("Copy rules");
-    await expect(status).toHaveText("regex copied. Ready to paste!");
-    await page.clock.fastForward(900);
-    await expect(regex).toHaveText("Copied ✓");
-    await expect(status).toHaveText("regex copied. Ready to paste!");
-    await page.clock.fastForward(1000);
-    await expect(regex).toHaveText("Copy regex");
-    await expect(status).toBeEmpty();
-  });
-}
-
-for (const success of [true, false]) {
-  test(`recipe changes clear copied labels and ignore ${success ? "resolved" : "rejected"} older clipboard requests`, async ({
-    page,
-  }) => {
-    await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
-    await page.clock.pauseAt(new Date("2026-01-01T00:01:00Z"));
-    await page.addInitScript((success) => {
-      window.pendingCopies = [];
-      window.deferCopies = false;
-      Object.defineProperty(navigator, "clipboard", {
-        value: {
-          writeText: () =>
-            window.deferCopies
-              ? new Promise((resolve, reject) => {
-                  window.pendingCopies.push(() =>
-                    success ? resolve() : reject(new Error("Clipboard blocked")),
-                  );
-                })
-              : Promise.resolve(),
-        },
-      });
-    }, success);
-    await page.goto("/");
-    await expect(page.locator('[data-recipe="hex-color"]')).toBeEnabled();
-    const rules = page.locator('[data-copy="rules-code"]');
-    const regex = page.locator('[data-copy="regex-code"]');
-    const status = page.locator("#copy-status");
-    await rules.click();
-    await regex.click();
-    await expect(rules).toHaveText("Copied ✓");
-    await expect(regex).toHaveText("Copied ✓");
-    await page.clock.fastForward(1000);
-    await page.locator('[data-recipe="prefixed-identifier"]').click();
-    await expect(rules).toHaveText("Copy rules");
-    await expect(regex).toHaveText("Copy regex");
-    await expect(status).toBeEmpty();
-
-    await page.evaluate(() => {
-      window.deferCopies = true;
-    });
-    await rules.click();
-    await regex.click();
-    await expect.poll(() => page.evaluate(() => window.pendingCopies.length)).toBe(2);
-    await page.locator('[data-recipe="version-shape"]').click();
-    await page.evaluate(() => {
-      window.deferCopies = false;
-    });
-    await regex.click();
-    await page.evaluate(async () => {
-      for (const finish of window.pendingCopies) finish();
-      await Promise.resolve();
-    });
-    await expect(rules).toHaveText("Copy rules");
-    await expect(regex).toHaveText("Copied ✓");
-    await expect(status).toHaveText("regex copied. Ready to paste!");
-    await page.clock.fastForward(900);
-    await expect(regex).toHaveText("Copied ✓");
-    await expect(status).toHaveText("regex copied. Ready to paste!");
-    await page.clock.fastForward(1000);
-    await expect(regex).toHaveText("Copy regex");
-    await expect(status).toBeEmpty();
-  });
-}
-
-test("copy and the initial demo remain usable while extra recipes are still loading", async ({
-  page,
-}) => {
-  let pendingRecipe;
-  await page.route("**/product-scenarios.json*", (route) => {
-    pendingRecipe = route;
-  });
-  await page.addInitScript(() => {
-    window.copiedText = "";
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: {
-        writeText: async (text) => {
-          window.copiedText = text;
-        },
-      },
-    });
-  });
-  await page.goto("/", { waitUntil: "commit" });
-  await expect.poll(() => Boolean(pendingRecipe)).toBe(true);
-  const appUrl = new URL(
-    await page.locator('script[type="module"]').getAttribute("src"),
-    page.url(),
-  );
-  expect(appUrl.searchParams.has("v")).toBe(true);
-  expect(new URL(pendingRecipe.request().url()).search).toBe(appUrl.search);
-  await expect(page.locator('[data-recipe="hex-color"]')).toBeDisabled();
-  await expect(page.locator("#demo-note")).toHaveText(
-    recipes.find((recipe) => recipe.id === "hex-color").note,
-  );
-  await page.locator("#demo-input").fill("#123");
-  await expect(page.locator("#demo-result")).toHaveText("× No match");
-  for (const [target, text] of [
-    ["rules-code", 'start "#"\n6 hex digits\nend'],
-    ["regex-code", "/^#[0-9A-Fa-f]{6}$/u"],
-  ]) {
-    await page.locator(`[data-copy="${target}"]`).click();
-    await expect.poll(() => page.evaluate(() => window.copiedText), { timeout: 1500 }).toBe(text);
-  }
-  await pendingRecipe.fulfill({ json: recipes });
-  await expect(page.locator('[data-recipe="hex-color"]')).toBeEnabled();
-  await expect(page.locator("#demo-input")).toHaveValue("#123");
-  await page.locator('[data-recipe="prefixed-identifier"]').click();
-  await expect(page.locator("#regex-code")).toHaveText("/^ABC\\d{3}$/u");
 });
 
 test("the static workshop serves its README and each linked root document intact", async ({
@@ -980,26 +541,144 @@ test("the static workshop serves its README and each linked root document intact
   }
 });
 
-test("a pasted regex is drawn as rules, tested and opened in the workshop", async ({ page }) => {
+test("playground stops an unresponsive match worker and recovers on edit", async ({ page }) => {
+  const pattern = "**/playground-worker.js*";
+  const stallWorker = (route) =>
+    route.fulfill({ contentType: "text/javascript", body: "self.onmessage = () => {};" });
+  await page.route(pattern, stallWorker);
   await page.goto("/");
-  const explain = page.locator("#explain-input");
-  await expect(explain).toBeEnabled();
-  await explain.fill(String.raw`^\d{3}-\d{4}$`);
-  await page.getByRole("button", { name: "Explain" }).click();
-  await expect(page.locator("#explain-status")).toHaveText("Glossed as 5 fragments.");
-  await expect(page.locator("#regex-code")).toHaveText(String.raw`/^\d{3}-\d{4}$/u`);
-  await expect(page.locator("#rules-code")).toHaveText('start\n3 digit\n"-"\n4 digit\nend');
-  await expect(page.locator("#demo-note")).toContainText("read with the u flag");
-  await expect(page.locator("#demo-samples")).toBeHidden();
-  await expect(page.locator("[data-recipe][aria-pressed='true']")).toHaveCount(0);
-  await expect(page.locator("#demo-open")).toHaveAttribute("href", /\/workshop\/#tests=/u);
-  await page.locator("#demo-input").fill("555-1234");
-  await expect(page.locator("#demo-result")).toHaveText("✓ Match");
-  await expect(page.locator('#demo-line .row-regex td[data-state="taken"]')).toHaveCount(5);
+  await expect(page.locator("#pg-trace")).toHaveText("Testing stopped after 1.2 seconds.");
+  await page.unroute(pattern, stallWorker);
+  await page.locator("#pg-text").fill("12.34");
+  await expect(page.locator("#pg-verdict")).toHaveText("✓ Match");
+});
 
-  await explain.fill(String.raw`/a\-b/`);
-  await explain.press("Enter");
-  await expect(explain).toHaveAttribute("aria-invalid", "true");
-  await expect(page.locator("#explain-status")).toContainText(String.raw`\- outside [ ]`);
-  await expect(page.locator("#regex-code")).toHaveText(String.raw`/^\d{3}-\d{4}$/u`);
+test("the homepage reads and tests a pattern even without editable rules", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#mode-read").click();
+  const field = page.locator("#pg-regex-input");
+  await field.fill(String.raw`const letter = new RegExp("^\\141$");`);
+  await expect(field).toHaveAttribute("aria-invalid", "false");
+  await expect(page.locator("#pg-read-status")).toContainText('"a"');
+  await expect(page.locator("#pg-fragments .frag-code")).toHaveText(["^", String.raw`\141`, "$"]);
+  await expect(page.locator("#pg-rules")).toBeHidden();
+  await page.locator("#pg-text").fill("a");
+  await expect(page.locator("#pg-verdict")).toHaveText("✓ Match");
+  await page.locator("#mode-write").click();
+  await expect(page.locator("#pg-rules")).toBeVisible();
+  await expect(page.locator("#pg-regex-text")).toHaveText(String.raw`^\d+.\d{2}$`);
+});
+
+test("the homepage and workshop name the contents of the same repeated group", async ({ page }) => {
+  const pattern = "/^[a-z]+(?:-[a-z]+)*$/";
+  const sequence =
+    'then ("-", then one or more lowercase letters (a–z)), repeated zero or more times';
+  await page.goto("/");
+  await page.locator("#mode-read").click();
+  await page.locator("#pg-regex-input").fill(pattern);
+  await expect(page.locator("#pg-read-status")).toContainText(sequence);
+  await page.locator("#pg-text").fill("red-blue");
+  await expect(page.locator("#pg-verdict")).toHaveText("✓ Match");
+  await page.locator("#pg-text").fill("red--blue");
+  await expect(page.locator("#pg-verdict")).toHaveText("× No match");
+
+  await page.goto(`/workshop/${readingFragment(pattern)}`);
+  await expect(page.locator("#reverse-reading-summary")).toContainText(sequence);
+  await expect(page.locator("#reverse-reading-fragments")).toContainText("(?:");
+});
+
+test("reading links reopen the unmodified clipboard pattern and sample in a new page", async ({
+  page,
+  context,
+}) => {
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (text) => {
+          window.copiedReadingLink = text;
+        },
+      },
+    });
+  });
+  await page.goto("/?private=remove");
+  await page.locator("#mode-read").click();
+  const pattern = String.raw`const example = new RegExp("^\\141$");`;
+  await page.locator("#pg-regex-input").fill(pattern);
+  await page.locator("#pg-text").fill("a");
+  await page.getByRole("button", { name: "Copy reading link" }).click();
+  const copied = await page.evaluate(() => window.copiedReadingLink);
+  const url = new URL(copied);
+  expect(url.search).toBe("");
+  expect(url.hash).toMatch(/^#read=/u);
+  expect(JSON.parse(decodeURIComponent(url.hash.slice(6)))).toEqual({ pattern, text: "a" });
+  const reader = await context.newPage();
+  await reader.goto(copied);
+  await expect(reader.locator("#mode-read")).toHaveAttribute("aria-selected", "true");
+  await expect(reader.locator("#pg-regex-input")).toHaveValue(pattern);
+  await expect(reader.locator("#pg-text")).toHaveValue("a");
+  await expect(reader.locator("#pg-verdict")).toHaveText("✓ Match");
+  await expect(reader.locator("#pg-read-status")).toContainText('"a"');
+});
+
+test("workshop reading link opens exact legacy source and keeps a saved draft", async ({
+  page,
+}) => {
+  const stored = JSON.stringify({
+    format: "regex-for-humans-draft",
+    version: 1,
+    rules: 'start "saved" end',
+    flags: "u",
+    mode: "full",
+    reverseRegex: "",
+    example: null,
+    cases: [],
+  });
+  await page.addInitScript(
+    (draft) => localStorage.setItem("regex-for-humans:draft.v1", draft),
+    stored,
+  );
+  const pattern = String.raw`/^\141$/`;
+  const fragment = encodeURIComponent(JSON.stringify({ pattern, text: "" }));
+  await page.goto(`/workshop/#read=${fragment}`);
+  await expect(page.locator("#reverse-regex")).toHaveValue(pattern);
+  await expect(page.locator("#reverse-reading")).toBeVisible();
+  await expect(page.locator("#reverse-reading-summary")).toContainText('"a"');
+  await expect(page.locator("#reverse-reading-fragments")).toContainText(String.raw`\141`);
+  expect(await page.evaluate(() => localStorage.getItem("regex-for-humans:draft.v1"))).toBe(stored);
+});
+
+test("the reader imports Python named captures and tests Unicode decimal digits", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator("#pg-regex-input").fill(String.raw`(?P<year>\d{4})`);
+  await expect(page.locator("#pg-read-status")).toContainText("Imported Python named groups");
+  await page.locator("#pg-text").fill("٢٠٢٦");
+  await expect(page.locator("#pg-verdict")).toContainText("Match");
+  await page.goto("/workshop/");
+  const entry = page.locator("#workspace-input");
+  await entry.fill(String.raw`r"(?P<year>\d{4})"`);
+  await page.locator("#workspace-open").click();
+  await expect(page.locator("#reverse-reading-summary")).toContainText(
+    "Imported Python named groups",
+  );
+  await expect(page.locator("#rules-input")).toHaveValue(/capture "year"/u);
+});
+
+test("export target is remembered across the homepage and workshop", async ({ page }) => {
+  await page.goto("/");
+  const typescript = page.getByRole("tab", { name: "TypeScript", exact: true });
+  await typescript.click();
+  await expect(typescript).toHaveAttribute("aria-selected", "true");
+  await page.goto("/workshop/");
+  await page.getByRole("link", { name: "Export", exact: true }).click();
+  const target = page.locator("#export-target");
+  await expect(target).toHaveValue("typescript");
+  await target.selectOption("go");
+  await page.goto("/");
+  await expect(page.getByRole("tab", { name: "Go", exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.locator("#export-output")).toHaveAccessibleName("Go");
 });

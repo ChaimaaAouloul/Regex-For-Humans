@@ -172,14 +172,19 @@ test("time-shape keeps formatting separate from clock-value validation", () => {
 
 test("reference scenarios compile to exact source and flags and match both ways", () => {
   for (const scenario of scenarios) {
-    const result = compile(scenario.rules);
+    const result = compile(scenario.rules, { flags: scenario.flags });
     assert.equal(result.source, scenario.source, scenario.id);
     assert.equal(result.flags, scenario.flags, scenario.id);
     const regex = toRegExp(result);
-    for (const sample of scenario.positive)
-      assert.equal(regex.test(sample), true, `${scenario.id}: ${JSON.stringify(sample)}`);
-    for (const sample of scenario.negative)
-      assert.equal(regex.test(sample), false, `${scenario.id}: ${JSON.stringify(sample)}`);
+    for (const [cases, expected] of [
+      [scenario.positive, true],
+      [scenario.negative, false],
+    ]) {
+      for (const sample of cases) {
+        regex.lastIndex = 0;
+        assert.equal(regex.test(sample), expected, `${scenario.id}: ${JSON.stringify(sample)}`);
+      }
+    }
     assert.equal(regexMatchingThroughLines(scenario.rules), scenario.source, scenario.id);
   }
 });
@@ -278,8 +283,7 @@ test("bounded counts include zero, equal endpoints and the numeric ceiling", () 
 test("optional modifiers preserve range output and explain zero or one match", () => {
   for (const [item, source, values] of [
     ["digit", "\\d", ["", "7"]],
-    ["digits", "\\d", ["", "7"]],
-    ["spaces", "\\s", ["", "\t"]],
+    ["space", "\\s", ["", "\t"]],
     ["any character", ".", ["", "A"]],
     ["one of: a, b", "[ab]", ["", "a"]],
     ["none of: a, b", "[^ab]", ["", "x"]],
@@ -299,6 +303,10 @@ test("optional modifiers preserve range output and explain zero or one match", (
     true,
   );
   assert.equal(compile("optional digit").segments[0].explanation, "Zero or one digit (0–9).");
+  assert.equal(compile("maybe digit").segments[0].explanation, "Zero or one digit (0–9).");
+  for (const plural of ["digits", "spaces"]) {
+    assert.throws(() => compile(`optional ${plural}`), { code: "AMBIGUOUS_OPTIONAL" });
+  }
   assert.equal(
     compile("between 0 and 1 digit").segments[0].explanation,
     "Between 0 and 1 digits (0–9), inclusive.",

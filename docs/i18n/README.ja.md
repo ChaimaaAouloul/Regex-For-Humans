@@ -1,44 +1,30 @@
-<div align="center">
+# Regex For Humans
 
-[![Regex For Humans：正規表現 ^#[0-9A-Fa-f]{6}$ の各断片の下に、平易な英語での意味を添えた図](https://raw.githubusercontent.com/OthmaneBlial/Regex-For-Humans/main/site/assets/readme-banner.svg)](https://othmaneblial.github.io/Regex-For-Humans/)
+JavaScript の正規表現を平易な英語で読み解きます。どの部分が入力に一致したかを確かめ、ルールの言葉を書き換えてパターンを編集できます。
 
-**正規表現を平易な英語で書く。どんな正規表現も同じように読む。**
+<a href="https://othmaneblial.github.io/Regex-For-Humans/">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/OthmaneBlial/Regex-For-Humans/main/site/assets/readme/hero-dark.png">
+<img src="https://raw.githubusercontent.com/OthmaneBlial/Regex-For-Humans/main/site/assets/readme/hero-light.png" width="880" alt="Regex For Humans. Read between the slashes. The ZIP code regex is labelled in English: the whole text must be 5 digits, then optionally a dash and 4 digits.">
+</picture>
+</a>
 
-短い英語のルールが、ルールごとに見える断片を持つネイティブな JavaScript の `RegExp` にコンパイルされます。正規表現を貼り付ければ、ルールに戻せます。
+[ワークショップを試す](https://othmaneblial.github.io/Regex-For-Humans/workshop/) · [Web サイト](https://othmaneblial.github.io/Regex-For-Humans/) · [npm](https://www.npmjs.com/package/regex-for-humans) · [構文](../LANGUAGE.md)
 
-**[ワークショップを試す](https://othmaneblial.github.io/Regex-For-Humans/workshop/) · [Web サイト](https://othmaneblial.github.io/Regex-For-Humans/) · [npm プレビュー](https://www.npmjs.com/package/regex-for-humans/v/0.1.0-dev.13) · [構文](../LANGUAGE.md)**
+## 見えにくいバグを見つける
+
+価格のパターンが `12x34` にも一致します。小数点だけを許可するには、ドットをエスケープします。
+
+[![エスケープしていないドットは 12x34 の x に一致します。ドットを文字として指定すると一致しません。](https://raw.githubusercontent.com/OthmaneBlial/Regex-For-Humans/main/site/assets/readme-banner.svg)](https://othmaneblial.github.io/Regex-For-Humans/)
+
+```sh
+printf '%s\n' '/^[A-Z]{2}-\d{4}$/u' |
+  npx --yes regex-for-humans --reverse -
+```
+
+文字列全体が ASCII の大文字 2 文字、ハイフン 1 文字、数字 4 桁で構成されます。
 
 [English](../../README.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português do Brasil](README.pt-BR.md) · **日本語** · [Deutsch](README.de.md) · [हिन्दी](README.hi.md) · [العربية](README.ar.md) · [اردو](README.ur.md)
-
-</div>
-
-## ルールを書けば正規表現になる
-
-<table>
-<tr><th>ルール</th><th>JavaScript 正規表現</th></tr>
-<tr><td>
-
-```text
-start "#"
-6 hex digits
-end
-```
-
-</td><td>
-
-```js
-/^#[0-9A-Fa-f]{6}$/u
-```
-
-✅ `#12aBcF` · `#000000`<br>
-❌ `#123` · `#G00000`
-
-</td></tr>
-</table>
-
-各行には文書化された意味が一つあり、順番どおりに正規表現へ断片を一つ加えます。出力は手書きと同じ正規表現です。`{0,1}` ではなく `?` を使い、余計なグループもありません。未知の表現は、行・列・修正案とともに止まります。
-
-[![6 つのレシピを順に表示：ルール、コンパイルされた正規表現、各断片の意味、サンプルで一致した部分](https://raw.githubusercontent.com/OthmaneBlial/Regex-For-Humans/main/site/assets/readme-reel.svg)](https://othmaneblial.github.io/Regex-For-Humans/workshop/)
 
 ## 正規表現をルールに読み戻す
 
@@ -58,7 +44,48 @@ start
 end
 ```
 
-[Web サイト](https://othmaneblial.github.io/Regex-For-Humans/)では、貼り付けた正規表現をその場で注釈します。未対応の構文は位置付きで拒否され、黙って捨てられることはありません。
+現在のソースのリーダーは元のフラグを保持します。Unicode フラグがない場合、編集できるルールで挙動が変わる可能性をワークショップが知らせます。
+
+## ルールを書けば正規表現になる
+
+請求書番号は `INV-` で始まり、ASCII の数字 2〜6 桁が続きます。
+
+<!-- example:invoice -->
+```text
+start "INV-"
+between 2 and 6 digits
+end
+```
+
+```js
+/^INV-\d{2,6}$/u
+```
+
+`INV-12` と `INV-123456` は一致します。`INV-1` と `INV-1234567` は一致しません。`between 2 and 6 digits` を `between 4 and 6 digits` に変えて、パターンと結果の変化を確かめてください。 [請求書番号の例を開く](https://othmaneblial.github.io/Regex-For-Humans/workshop/?example=invoice-number)
+
+## 一致しない理由を調べる
+
+`INV-1` で試してください。接頭辞は一致しますが、2 桁目がありません。原因を確認できる場合、ワークショップは照合が止まった位置を示します。
+
+## インストール
+
+```sh
+npm install regex-for-humans
+```
+
+```js
+import { compile, toRegExp } from 'regex-for-humans';
+
+const result = compile('start\n3 digits\nend');
+console.log(result.source);                 // ^\d{3}$
+console.log(toRegExp(result).test('123'));  // true
+```
+
+```sh
+printf 'start "ABC"\n3 digits\nend\n' | npx --yes regex-for-humans --explain
+```
+
+Node.js 22+、実行時依存なし、TypeScript 宣言付きの ESM。ライブラリ、[コマンドライン](../CLI.md)、ワークショップは同じコンパイラを使います。[ワークショップ](https://othmaneblial.github.io/Regex-For-Humans/workshop/)はインストール不要です。
 
 ## キャプチャに名前を付ける
 
@@ -86,26 +113,6 @@ toRegExp(compile(rules)).exec('2026-10-10').groups;
 
 キャプチャはネイティブな JavaScript のグループです。`same as capture "year"` と書けば、同じテキストをもう一度要求できます。
 
-## インストール
-
-```sh
-npm install regex-for-humans@preview
-```
-
-```js
-import { compile, toRegExp } from 'regex-for-humans';
-
-const result = compile('start\n3 digits\nend');
-console.log(result.source);                 // ^\d{3}$
-console.log(toRegExp(result).test('123'));  // true
-```
-
-```sh
-printf 'start "ABC"\n3 digits\nend\n' | npx --yes --package=regex-for-humans@preview regex-for-humans --explain
-```
-
-Node.js 22+、実行時依存なし、TypeScript 宣言付きの ESM。ライブラリ、[コマンドライン](../CLI.md)、ワークショップは同じコンパイラを使います。これはプレビュー版（`0.1.0-dev.13`）です。[ワークショップ](https://othmaneblial.github.io/Regex-For-Humans/workshop/)はインストール不要です。
-
 ## 語彙早見表
 
 | こう書く | こうなる |
@@ -121,7 +128,7 @@ Node.js 22+、実行時依存なし、TypeScript 宣言付きの ESM。ライブ
 
 `either { … }` のようなブロックでは、波括弧の中に 1 行 1 ルールで書きます。すべてのルール、フラグ、Unicode クラス、先読み・後読み、制限は[言語ガイド](../LANGUAGE.md)にあります。
 
-## すぐ開ける 34 のレシピ
+## すぐ開けるレシピ
 
 | レシピ | 確認すること |
 | --- | --- |
@@ -132,7 +139,7 @@ Node.js 22+、実行時依存なし、TypeScript 宣言付きの ESM。ライブ
 | [ログ断片から名前付きフィールドを抽出する](https://othmaneblial.github.io/Regex-For-Humans/workshop/?example=log-fields) | レベルとコードを名前で |
 | [繰り返された単語に一致させる](https://othmaneblial.github.io/Regex-For-Humans/workshop/?example=repeated-word) | ある単語のあとに同じ単語 |
 
-どのレシピにも、一致すべき例と一致してはいけない例、そして確認しない点についての注記があります。[34 のレシピすべて](../RECIPES.md)と、**35 件の受理・拒否ケース**を含む 4 つの[複雑な例](../COMPLEX-EXAMPLES.md)をご覧ください。
+どのレシピにも、一致すべき例と一致してはいけない例、そして確認しない点についての注記があります。[すべてのレシピ](../RECIPES.md)と、**35 件の受理・拒否ケース**を含む 4 つの[複雑な例](../COMPLEX-EXAMPLES.md)をご覧ください。
 
 ## 出力を信頼できる理由
 

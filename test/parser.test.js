@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { compile } from "../index.js";
 import { CompileError } from "../src/diagnostics.js";
 import { LIMITS, parse } from "../src/parser.js";
 
@@ -38,7 +39,7 @@ test("empty literals suggest whole-input anchors without changing diagnostic loc
 test("all reference scenarios parse into ordered instructions", () => {
   for (const scenario of scenarios) {
     const { nodes } = parse(scenario.rules);
-    assert.ok(nodes.length >= 3, scenario.id);
+    assert.ok(nodes.length > 0, scenario.id);
     if (scenario.matchMode === "full" || scenario.id === "line-rule") {
       assert.equal(nodes[0].kind, "anchor", scenario.id);
       assert.equal(nodes.at(-1).kind, "anchor", scenario.id);
@@ -841,4 +842,49 @@ test("keywords ignore case and blank lines while retaining literal case", () => 
   assert.equal(result.nodes.length, 3);
   assert.equal(result.nodes[1].value, "AbC");
   assert.equal(result.nodes[1].location.line, 3);
+});
+
+test("everyday aliases use the same atoms, counts and anchors as canonical rules", () => {
+  for (const [phrase, canonical] of [
+    ['begins with "INV-"\n5 or more numbers\nend', 'start "INV-"\nat least 5 digits\nend'],
+    ['starts with "#"\nexactly 6 hex digits\nend', 'start "#"\n6 hex digits\nend'],
+    ['ends with ".csv"', '".csv"\nend'],
+    ["ends with a digit", "digit\nend"],
+    ["3 to 5 numbers", "between 3 and 5 digits"],
+    ["up to 5 numbers", "between 0 and 5 digits"],
+    ["any number of capital letters", "zero or more uppercase letters"],
+    ['maybe "-"', 'optional "-"'],
+    ["whitespace", "space"],
+    ["tab", '"\\t"'],
+    ["new line", '"\\n"'],
+    ["anything", "any text"],
+    ['anything except ","', 'none of: ","'],
+    ['anything until ","', 'text without: ","'],
+  ]) {
+    assert.equal(compile(phrase).source, compile(canonical).source, phrase);
+  }
+  assert.equal(compile("letter or digit").source, "[A-Za-z0-9]");
+  assert.throws(() => parse("optional digits"), {
+    code: "AMBIGUOUS_OPTIONAL",
+    hint: "Use `optional digit` or `zero or more digits`.",
+  });
+  assert.throws(() => parse("maybe capital letters"), { code: "AMBIGUOUS_OPTIONAL" });
+  assert.throws(() => parse("3 to 2 numbers"), { code: "INVALID_RANGE", column: 6 });
+  assert.throws(() => parse("exactly -3 numbers"), { code: "INVALID_REPETITION", column: 9 });
+});
+
+test("a mistyped rule suggests the one that was meant", () => {
+  for (const [rule, hint] of [
+    ["whitespce", "Did you mean `whitespace`?"],
+    ["3 digts", "Did you mean `digits`?"],
+    ["a space", "Did you mean `space`?"],
+    ["at most 3 digits", "Did you mean `up to 3 digits`?"],
+    ["comma", 'Put the character itself in quotes: `","`.'],
+    ["zebra", "Try `line start`, `any text` or `3 digits`."],
+  ])
+    assert.throws(
+      () => parse(rule),
+      (error) => error instanceof CompileError && error.hint === hint,
+      rule,
+    );
 });

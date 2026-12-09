@@ -1,4 +1,87 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+
+test("the workshop compares the regex before and after a rule or flag edit", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto("/?example=prefixed-identifier");
+  const editor = page.locator("#rules-input");
+  const comparison = page.locator("#pattern-change");
+  const before = comparison.locator("#pattern-change-before");
+  const after = comparison.locator("#pattern-change-after");
+  await expect(page.locator("#test-summary")).toHaveText("4 of 4 examples behave as expected");
+  await expect(comparison).toBeHidden();
+
+  await editor.fill('start "ABC"\nbetween 4 and 6 digits\nend');
+  await expect(comparison).toBeVisible({ timeout: 3000 });
+  await expect(before).toHaveText(String.raw`/^ABC\d{3}$/u`);
+  await expect(before.locator("del")).toHaveText("3");
+  await expect(after).toHaveText(String.raw`/^ABC\d{4,6}$/u`);
+  await expect(after.locator("ins")).toHaveText("4,6");
+  await expect(page.locator("#regex-output")).toHaveText(String.raw`/^ABC\d{4,6}$/u`);
+
+  await editor.fill("unrecognizable rule");
+  await expect(comparison).toBeHidden();
+  await editor.fill('start "ABC"\n4 digits\nend');
+  await expect(before).toHaveText(String.raw`/^ABC\d{4,6}$/u`);
+  await expect(before.locator("del")).toHaveText(",6");
+  await expect(after).toHaveText(String.raw`/^ABC\d{4}$/u`);
+
+  await page.locator("#ignore-case").check();
+  await expect(before).toHaveText(String.raw`/^ABC\d{4}$/u`);
+  await expect(after.locator("ins")).toHaveText("i");
+  await expect(after).toHaveText(String.raw`/^ABC\d{4}$/iu`);
+  await page.locator("#interface-language").selectOption("fr");
+  await expect(comparison).toHaveAccessibleName("Dernière modification de la regex");
+  await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 320);
+  expect((await new AxeBuilder({ page }).include("#pattern-change").analyze()).violations).toEqual(
+    [],
+  );
+
+  await page.locator('[data-scenario="four-digit-pin"]').click();
+  await expect(comparison).toBeHidden();
+  await expect(page.locator("#regex-output")).toHaveText(String.raw`/^\d{4}$/u`);
+});
+
+test("rule edits identify examples that start or stop matching", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto("/?example=prefixed-identifier");
+  const summary = page.locator("#test-summary");
+  const changes = page.locator("#match-change-summary");
+  const editor = page.locator("#rules-input");
+  const rows = page.locator("#test-list .test-row");
+  const field = page.getByRole("textbox", { name: "Example 1 string", exact: true });
+  const badges = rows.locator(".match-change");
+  await expect(summary).toHaveText("4 of 4 examples behave as expected");
+  await editor.fill('start "ABC"\n2 digits\nend');
+  await expect(summary).toHaveText("2 of 4 examples behave as expected");
+  await expect(changes).toHaveText("Match changed for 2 examples.", { timeout: 3000 });
+  await expect(changes).toHaveAttribute("role", "status");
+  await expect(badges).toHaveText(["No longer matches", "Now matches", "", ""]);
+  await expect(field).toHaveAccessibleDescription(/No longer matches/u);
+
+  await page.locator("#interface-language").selectOption("fr");
+  await expect(badges).toHaveText(["Ne correspond plus", "Correspond désormais", "", ""]);
+  await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 320);
+  await page.locator("#interface-language").selectOption("en");
+
+  await rows.first().locator("select").selectOption("false");
+  await expect(rows.first().locator(".test-result")).toHaveText("✓ No match");
+  await expect(changes).toBeEmpty();
+  await field.fill("ABC25");
+  await expect(rows.first().locator(".test-result")).toHaveText('! Matched "ABC25" at 0');
+  await expect(badges).toHaveText(["", "", "", ""]);
+
+  await editor.fill('"ABC"\n2 digits');
+  await field.fill("prefix ABC25");
+  await expect(rows.first().locator(".test-result")).toContainText("not the entire string");
+  await page.locator("#match-mode").selectOption("search");
+  await expect(rows.first().locator(".test-result")).toHaveText('! Matched "ABC25" at 7');
+  await expect(changes).toBeEmpty();
+
+  await editor.fill('"ABC"\n3 digits');
+  await expect(changes).toHaveText("Match changed for 2 examples.");
+  await expect(badges).toHaveText(["No longer matches", "No longer matches", "", ""]);
+});
 
 test("both match modes report zero-based UTF-16 positions for complete, partial and empty matches", async ({
   page,

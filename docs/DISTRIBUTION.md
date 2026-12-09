@@ -1,5 +1,93 @@
 # Distribution decision record
 
+## Plain English readings
+
+On 8 December 2026, `3589825` passed 485 Node tests, 866 Chromium checks, 548 Firefox and WebKit checks and 70 homepage and guide checks. The suites ran separately.
+
+Readings are now sentences, such as `The whole text must be 4 digits.` The homepage shows its first reading before the compiler loads. On one throttled connection the fragment list appeared in 1.5 seconds, down from 3.0.
+
+GitHub built Pages commit [4bd13da](https://github.com/OthmaneBlial/OthmaneBlial.github.io/commit/4bd13da60068eefcb7a997359a50e57135b35ffc). All 158 public files matched the build. Chromium opened the live homepage and workshop at desktop and phone widths without errors.
+
+The current 0.1.0 artifacts are in `artifacts/release-0.1.0-plain-english/` with `SHA256SUMS`. The 91,303-byte npm archive has SHA-256 `9d5ff1a018e45029f15b75cc8b68554a8d347a0e113bf5d0fa057518413c7fc9` and passed a clean install. The 1,086,685-byte VSIX has SHA-256 `bfb82981a3c59f05d852443bf2faf55711848b492085ea10feff6ccb2cb7d135` and has not been run in VS Code. npm published that archive as `latest` the same day.
+
+## The interactive decimal-point reader
+
+On 8 December 2026, `CI=1 REGEX_TEST_WORKERS=2 npm run verify` passed at `cb461e1` with 479 passing Node tests, four existing skips, 866 Chromium checks, 548 Firefox and WebKit checks and 70 homepage and guide checks. The browser checks passed without retries. The audit found zero vulnerabilities. The Everyday 100 passed all 50 readings, 35 authoring tasks and 15 failure diagnoses.
+
+The redesigned homepage and README open with the price pattern `/^\d+.\d{2}$/u`. The browser shows the wildcard matching `x` in `12x34`. **Require a decimal point** edits the pattern, checks the same input again and leaves `12.34` passing. The site uses a large serif headline and a charcoal pattern panel in both color schemes. `21989db` records the same workflow and the real clipboard output in the launch videos.
+
+GitHub built Pages commit [07c8ec9](https://github.com/OthmaneBlial/OthmaneBlial.github.io/commit/07c8ec9b308260d53a086ae28b5a072d337794e4). All 159 public files matched the built SHA-256. Chrome, Firefox and WebKit verified the decimal-point edit at desktop and phone widths. Firefox and WebKit also verified the example and verdict in the workshop after opening the edited reading. Live Chrome checked clipboard formats after workshop edits, the export guidance for unsupported Python edits, the previous and current patterns, sharing, replacement, extraction, guides and `llms.txt`.
+
+The 0.1.0 artifacts are in `artifacts/release-0.1.0-price-reader/` with `SHA256SUMS`. The 86,789-byte npm archive has SHA-256 `f38481ff405d340c5c4e9625a8ab15cbea73b48ba8e388c043a5bd9d57a880fa`. Clean consumers passed on Node 22.23.3, 24.21.0, 25.9.0 and 26.11.1. A fresh install verified both launch reading commands and the README CLI examples. The 1,084,486-byte VSIX is byte-identical to the installed, tested grouped-reading candidate, with SHA-256 `bdd9da981f5b20c060498f5d67fb997ed20038556df8c4b5031cc9f59bcf9e77`. The npm registry still serves `0.1.0-dev.13`, and independent first-use timings remain unmeasured. [Launch checklist](https://github.com/OthmaneBlial/Regex-For-Humans/blob/main/launch/README.md)
+
+## Before and after the last regex edit
+
+On 8 December 2026, `CI=1 REGEX_TEST_WORKERS=2 npm run verify` passed at `c6ebb3e` with 478 passing Node tests, four existing skips, 864 Chromium checks, 548 Firefox and WebKit checks and 68 homepage and guide checks. The audit found zero vulnerabilities, and the clean npm consumer verified the same 0.1.0 package bytes as the grouped-reading candidate. An earlier three-worker run timed out during a builder screenshot. That case passed twice in isolation at this revision and passed in the full two-worker run.
+
+`a355948` shows the previous and current JavaScript regex after a rule or flag edit. The workshop hides the comparison while the rules are invalid. It uses the last valid pattern as the baseline when compiling succeeds again.
+
+GitHub built Pages commit [3373403](https://github.com/OthmaneBlial/OthmaneBlial.github.io/commit/33734030e2c01009f03b001ef64f82a9dd1ebca1). All 158 public files matched the built SHA-256. Chrome at 1280 and 390 pixels verified the comparison in light and dark themes, raw regex copying, recovery from invalid rules and flag edits. Reading links, replacement, extraction, guides and `llms.txt` also passed live checks.
+
+## Small groups in short readings
+
+On 8 December 2026, `CI=1 REGEX_TEST_WORKERS=3 npm run verify` passed at `b0eb7b3` with 477 passing Node tests, four existing skips, 862 Chromium checks, 546 Firefox and WebKit checks and 68 homepage and guide checks. The browser checks passed without retries. The audit found zero vulnerabilities. The test-only follow-ups through `1e50eed` produced the same npm archive and all 158 Pages files byte for byte. The full Node 22.23.3 suite passed with 477 tests and five unsupported-feature skips, including the scoped-flag reading test. That test passed on Node 25.9.0.
+
+GitHub built Pages commit [c744c04](https://github.com/OthmaneBlial/OthmaneBlial.github.io/commit/c744c04b149610844308fcb8f4d8714283762685). All 158 public files matched the verified build by SHA-256. Chrome at 1280 and 390 pixels showed the repeated dash and letters on the homepage and in the workshop and checked six slug examples. WebKit at both widths reopened the same shared pattern and sample. The public reader, sharing, editing, replacement, extraction, guides and `llms.txt` passed live Chrome checks.
+
+The grouped-reading 0.1.0 artifacts are in `artifacts/release-0.1.0-group-readings/` with `SHA256SUMS`. The npm archive is 87,014 bytes with SHA-256 `cec6977f528009dab06f74dfb3baa093f94e58077bc7cbec02f7ce8288865a0d`. Clean consumers on Node 22.23.3, 24.21.0, 25.9.0 and 26.11.1 verified the archive and the slug reading. The 1,084,486-byte VSIX has SHA-256 `bdd9da981f5b20c060498f5d67fb997ed20038556df8c4b5031cc9f59bcf9e77`. VS Code 1.148.0 ran the installed bundle in trusted and restricted test profiles and verified the expanded hover, share link and copy command. The npm registry still serves `0.1.0-dev.13`. [Launch checklist](https://github.com/OthmaneBlial/Regex-For-Humans/blob/main/launch/README.md)
+
+## Match changes after editing
+
+On 8 December 2026, `CI=1 REGEX_TEST_WORKERS=3 npm run verify` passed at source commit `7b8e7f6`. The gate ran 476 passing Node tests, four existing scoped-native skips, 862 Chromium checks, 546 Firefox and WebKit checks and 66 homepage and guide checks. The browser checks passed without retries. The audit found zero vulnerabilities, and the clean consumer verified the same 0.1.0 package SHA-256 as the retained archive.
+
+`527569d` identifies examples that start or stop matching after a rule or flag edit. It compares verified results for the same text and match mode. The first verification run exposed a Firefox contrast problem while the Copy regex button became enabled. A frame-by-frame regression measured about 1.01:1 before `7b8e7f6` removed the background transition. The fixed regression and the original accessibility check passed three consecutive runs each in Firefox and WebKit with retries disabled.
+
+GitHub built Pages commit [2e8c716](https://github.com/OthmaneBlial/OthmaneBlial.github.io/commit/2e8c716c62a71553aad166282ce22f380031715c). All 158 public files matched the verified build by SHA-256. In light and dark themes at 1280 and 390 pixels, live Chrome showed both match-change labels and live Chrome and Firefox verified the copy button colors switched together. The public reader, sharing, editing, replacement, extraction, guides and `llms.txt` also passed live checks.
+
+## Workshop worker startup
+
+On 8 December 2026, `CI=1 REGEX_TEST_WORKERS=2 npm run verify` passed at source commit `1b7591d`. The gate ran 476 passing Node tests, four existing scoped-native skips, 858 Chromium checks, 542 Firefox and WebKit checks and 66 homepage and guide checks. The browser checks passed without retries. The audit found zero vulnerabilities.
+
+`5de73be` keeps a new worker alive while its modules load and sends only the latest request once it signals readiness. The 1,200 ms deadline and termination of running matches still apply. The WebKit case that previously crashed passed 32 consecutive runs with retries disabled.
+
+GitHub built Pages commit [81cae0b](https://github.com/OthmaneBlial/OthmaneBlial.github.io/commit/81cae0be736999e1a2c9d340498bd4b00d28cd55). All 158 public files matched the verified build by SHA-256. At 1280 and 390 pixels, live WebKit sent only the final text after rapid edits during startup and returned the expected match and nonmatch verdicts. Live Chrome checks at desktop and phone widths covered the reader, sharing, editing, replacement, extraction, guides, `llms.txt` and all eight PIN cases after applying input anchors.
+
+## Verified input anchors
+
+On 8 December 2026, `CI=1 REGEX_TEST_WORKERS=2 npm run verify` exited successfully at source commit `63d5c1c`. The gate ran 474 passing Node tests, four existing scoped-native skips, 858 Chromium checks, 542 Firefox and WebKit checks and 66 homepage and guide checks. The audit found zero vulnerabilities.
+
+One WebKit recipe-validation case passed on its configured retry. With retries disabled, the case passed two of three runs at `63d5c1c` and seven of eight on the previous release, `16be0b0`. The matching macOS crash reports identify WebKit's module-worker cleanup.
+
+GitHub built Pages commit [82aa8ba](https://github.com/OthmaneBlial/OthmaneBlial.github.io/commit/82aa8ba1f8f2faeda5bde678d29fc848d8162fa9). All 158 public files matched the verified build by SHA-256. Chrome at desktop and phone widths verified the input-anchor repair and all eight PIN cases in Search anywhere mode. The shared PIN example also restored its four cases and verified the repair in mobile Chrome. Reader, sharing, editing, replacement, extraction, guides and `llms.txt` passed live checks. [Public workshop](https://othmaneblial.github.io/Regex-For-Humans/workshop/)
+
+## Repeated-call diagnosis and export startup
+
+On 8 December 2026, `CI=1 REGEX_TEST_WORKERS=2 npm run verify` exited successfully at source commit `16be0b0`. The gate ran 473 passing Node tests, four existing scoped-native skips, 856 Chromium checks, 540 Firefox and WebKit checks and 66 homepage and guide checks. The browser checks passed without retries, and the audit reported zero vulnerabilities.
+
+GitHub built Pages commit [ee82a40](https://github.com/OthmaneBlial/OthmaneBlial.github.io/commit/ee82a4006a711be3d7325b2fabc5cf963a2f19a9). All 158 public files matched the verified build by SHA-256. Chrome at desktop and phone widths verified both native `test()` results, the second starting position, and TypeScript export selection across the homepage and workshop after a delayed startup. The public reader, sharing, editing, replacement, extraction, guides and `llms.txt` also passed live checks. [Public workshop](https://othmaneblial.github.io/Regex-For-Humans/workshop/?example=error-log-lines)
+
+## Sixty-recipe catalog
+
+On 8 December 2026, `CI=1 REGEX_TEST_WORKERS=2 npm run verify` exited successfully at source commit `eeab452`. The gate ran 472 passing Node tests, four existing scoped-native skips, 854 Chromium checks, 538 Firefox and WebKit checks and 66 homepage and guide checks. One WebKit case passed on its configured retry and passed three more times in isolation with retries disabled. The audit found zero vulnerabilities.
+
+GitHub built Pages commit [bcebd06](https://github.com/OthmaneBlial/OthmaneBlial.github.io/commit/bcebd069eb18d947e08f714822e0afbca63995f0). All 158 public files matched the verified build by SHA-256. Chrome at desktop and phone widths verified 60 catalog cards and all 123 examples from the 16 new recipes. The public reader, sharing, editing, replacement, extraction, guides and `llms.txt` also passed live checks. [Public catalog](https://othmaneblial.github.io/Regex-For-Humans/recipes.html)
+
+## Recipe and diagnosis update
+
+On 8 December 2026, `CI=1 REGEX_TEST_WORKERS=2 npm run verify` exited successfully at source commit `a7108ae`. The gate ran 472 passing Node tests, four existing scoped-native skips, 822 Chromium workshop checks, 538 Firefox and WebKit checks and 66 homepage and guide checks. One WebKit case passed on its configured retry and passed three more times in isolation with retries disabled. The audit reported zero vulnerabilities.
+
+GitHub built Pages commit [055d29c](https://github.com/OthmaneBlial/OthmaneBlial.github.io/commit/055d29c5b54954e5e1e8b62ddd6953afca0c9cc1). All 158 public files matched the verified build by SHA-256. Chrome at desktop and phone widths verified the two recipe searches, all 33 examples, and the leading word-boundary diagnosis. The reader, original-source links, edited regex clipboard, replace, extract, guides and `llms.txt` also passed live checks. [Public site](https://othmaneblial.github.io/Regex-For-Humans/)
+
+## 0.1.0 browser release and npm candidate
+
+On 8 December 2026, `REGEX_TEST_WORKERS=2 CI=1 npm run verify` exited successfully at source commit `b7fe26d`. The gate ran 472 passing Node tests, four existing scoped-native skips, 814 Chromium workshop checks, 534 Firefox and WebKit checks and 66 homepage and guide checks. The dependency audit reported zero vulnerabilities. The successful compatibility run needed no retry.
+
+Pages commit [339f450](https://github.com/OthmaneBlial/OthmaneBlial.github.io/commit/339f4508647292a394b30b0a7d2bebd18595c660) was built by GitHub. All 158 files at the [public site](https://othmaneblial.github.io/Regex-For-Humans/) matched the verified build by SHA-256. Fresh Chrome profiles verified the reader, original-source links, edited regex clipboard, replace, extract, guides and `llms.txt` at desktop and phone widths. The eight new recipes loaded their own examples and passed their match checks.
+
+The verified build includes the release-ready README and package. Its retained npm archive is `artifacts/release-0.1.0/regex-for-humans-0.1.0.tgz` (86,801 bytes, SHA-256 `f6612833a378d90f8178db68cd19b37982371b4383bc6b990ec41789a607cc3d`). The installed package passes clean-consumer checks, including original-source CLI reading. The 8 December registry check still returned `0.1.0-dev.13` on `latest`. See the [launch checklist](https://github.com/OthmaneBlial/Regex-For-Humans/blob/main/launch/README.md) for publication and clean-registry verification.
+
+The same archive passed the installed JavaScript, TypeScript and CLI checks on Node 22.23.3, 24.21.0, 25.9.0 and 26.11.1. Node 20.20.2 differed on a native `v` round trip. On `a`, the original `/[^[\q{a|ab|}&&\p{ASCII}]]/dgiv` matched and the recompiled form with separate string-set members returned `null`. The package keeps Node 22 as its minimum. [Node.js release status](https://nodejs.org/en/about/previous-releases)
+
 ## Verify a retained archive
 
 The source verifier accepts an already packed archive without running `npm pack`:

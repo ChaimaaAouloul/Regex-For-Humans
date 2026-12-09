@@ -16,15 +16,13 @@ const recipes = JSON.parse(
   readFileSync(new URL("./fixtures/product-scenarios.json", import.meta.url), "utf8"),
 );
 
-test("security policy distinguishes the published preview from stable support", () => {
+test("the README and security policy point to published npm versions", () => {
   const policy = readFileSync(new URL("../SECURITY.md", import.meta.url), "utf8");
-  const preview = /https:\/\/www\.npmjs\.com\/package\/regex-for-humans\/v\/[^)]+/u.exec(readme);
-  assert.ok(preview, "README links the published npm preview");
-  assert.ok(policy.includes(preview[0]), "Security policy links the same published preview");
-  assert.match(policy, /experimental npm preview/u);
-  assert.match(policy, /No stable release is supported yet/u);
+  const packageUrl = "https://www.npmjs.com/package/regex-for-humans";
+  assert.ok(readme.includes(`[npm](${packageUrl})`));
+  assert.ok(policy.includes(`${packageUrl}?activeTab=versions`));
+  assert.match(policy, /latest stable release when available/u);
   assert.match(policy, /Security fixes target `main`/u);
-  assert.doesNotMatch(policy, /no published npm|there are no released versions/u);
 });
 
 test("the recipe guide links every shared recipe exactly once", () => {
@@ -94,9 +92,29 @@ test("README reverse-translation example round-trips through the public API", ()
   assert.equal(rebuilt.source, "^[A-Z]{2}-\\d{4}$");
 });
 
+test("README thousands-separator example finds the expected insertion points", () => {
+  const pattern = /\B(?=(\d{3})+(?!\d))/g;
+  assert.ok(readme.includes(pattern.toString()));
+  assert.equal("1234567".replace(pattern, ","), "1,234,567");
+  assert.equal("123".replace(pattern, ","), "123");
+});
+
+test("the README price example rejects the same string after escaping the dot", () => {
+  const demo = /The price pattern `\/(.+)\/([a-z]+)` accepts `([^`]+)`/u.exec(readme);
+  assert.ok(demo);
+  const [, source, flags, sample] = demo;
+  const regex = new RegExp(source, flags);
+  assert.equal(regex.test(sample), true);
+  const editable = regexToRules(regex);
+  assert.ok(editable.rules.split("\n").includes("any character"));
+  const edited = toRegExp(compile(editable.rules.replace("any character", '"."')));
+  assert.equal(edited.test(sample), false);
+  assert.equal(edited.test("12.34"), true);
+});
+
 test("README's lead demo and optional shortcut match the compiler", () => {
   const demo =
-    /<tr><td>\s*```text\r?\n([\s\S]*?)\r?\n```\s*<\/td><td>\s*```js\r?\n(\/[^\n]+\/[a-z]*)\r?\n```\s*✅ ([^\n]*)<br>\s*❌ ([^\n]*)/u.exec(
+    /<!-- example:invoice -->\s*```text\r?\n([\s\S]*?)\r?\n```\s*```js\r?\n(\/[^\n]+\/[a-z]*)\r?\n```\s*Matches ([^.]+)\. Rejects ([^.]+)\./u.exec(
       readme,
     );
   assert.ok(demo, "README lead example is present");
@@ -109,8 +127,24 @@ test("README's lead demo and optional shortcut match the compiler", () => {
   assert.equal(result.flags, shown[2]);
   const regex = toRegExp(result);
   const examples = (line) => [...line.matchAll(/`([^`]+)`/gu)].map(([, value]) => value);
-  for (const value of examples(positiveLine)) assert.equal(regex.test(value), true, value);
-  for (const value of examples(negativeLine)) assert.equal(regex.test(value), false, value);
+  const positive = examples(positiveLine);
+  const negative = examples(negativeLine);
+  assert.equal(positive.length, 2);
+  assert.equal(negative.length, 2);
+  for (const value of positive) assert.equal(regex.test(value), true, value);
+  for (const value of negative) assert.equal(regex.test(value), false, value);
+
+  const edit = /Change `([^`]+)` to `([^`]+)`\. The resulting regex contains `([^`]+)`/u.exec(
+    readme,
+  );
+  assert.ok(edit);
+  assert.ok(rules.split("\n").includes(edit[1]));
+  const edited = compile(rules.replace(edit[1], edit[2]));
+  assert.ok(edited.source.includes(edit[3]));
+  assert.deepEqual(
+    positive.map((value) => toRegExp(edited).test(value)),
+    [false, true],
+  );
 
   const row = readme.split(/\r?\n/u).find((line) => line.includes('`optional "-"`'));
   assert.ok(row, "README optional shortcut is present");

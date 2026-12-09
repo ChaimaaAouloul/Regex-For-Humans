@@ -9,13 +9,24 @@ const recipes = JSON.parse(
 const recipe = (id) => recipes.find((item) => item.id === id);
 
 const SERIF = "Charter, 'Bitstream Charter', 'Sitka Text', Cambria, serif";
-const MONO = "ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace";
+const SANS = "'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif";
+const MONO = "'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
 const STYLE = `<style>
-.paper{fill:#fff}.edge{fill:none;stroke:#15171c;stroke-width:2}.ink{fill:#15171c}.ink2{fill:#4b505b}.ink3{fill:#6b707b}
-.blue{fill:#2337c6}.wash{fill:#eceffd}.brace{fill:none;stroke:#2337c6;stroke-width:1.5}.span{fill:none;stroke:#6b707b;stroke-width:1}
+.paper{fill:#fff}.edge{fill:none;stroke:#e3e5ee;stroke-width:2}.ink{fill:#0c0e16}.ink2{fill:#444b5f}.ink3{fill:#5f667a}
+.blue{fill:#5a43ef}.wash{fill:#eeebfe}.brace{fill:none;stroke:#5a43ef;stroke-width:1.6}.span{fill:none;stroke:#5f667a;stroke-width:1}
 .sc{letter-spacing:.08em}
-@media (prefers-color-scheme:dark){.paper{fill:#111317}.edge{stroke:#eceef2}.ink{fill:#eceef2}.ink2{fill:#b4b9c4}.ink3{fill:#9096a2}
-.blue{fill:#93a3ff}.wash{fill:#1c2142}.brace{stroke:#93a3ff}.span{stroke:#9096a2}}
+.c1{fill:#1a56bd;stroke:#1a56bd}.c2{fill:#924600;stroke:#924600}.c3{fill:#0b693e;stroke:#0b693e}.c4{fill:#aa2059;stroke:#aa2059}
+.c5{fill:#745800;stroke:#745800}.c6{fill:#08626b;stroke:#08626b}.c7{fill:#652ec4;stroke:#652ec4}.c8{fill:#a33208;stroke:#a33208}.ca{fill:#503ae0;stroke:#503ae0}
+.t-c1{fill:#1a56bd}.t-c2{fill:#924600}.t-c3{fill:#0b693e}.t-c4{fill:#aa2059}.t-c5{fill:#745800}.t-c6{fill:#08626b}.t-c7{fill:#652ec4}.t-c8{fill:#a33208}.t-ca{fill:#503ae0}
+.w-c1{fill:#e5edfc}.w-c2{fill:#faecdf}.w-c3{fill:#e2f3ea}.w-c4{fill:#f9e6ee}.w-c5{fill:#f5eed7}.w-c6{fill:#e1f2f4}.w-c7{fill:#eee7fa}.w-c8{fill:#fae9e2}.w-ca{fill:#ebe8fd}
+@media (prefers-color-scheme:dark){
+.paper{fill:#0a0b10}.edge{stroke:#242836}.ink{fill:#eef0f6}.ink2{fill:#b0b6c6}.ink3{fill:#8189a0}
+.blue{fill:#9d8cff}.wash{fill:#1f1c38}.brace{stroke:#9d8cff}.span{stroke:#5f667a}
+.c1{fill:#7db5ff;stroke:#7db5ff}.c2{fill:#ffb26b;stroke:#ffb26b}.c3{fill:#7fe3a9;stroke:#7fe3a9}.c4{fill:#ff93b8;stroke:#ff93b8}
+.c5{fill:#f5d76e;stroke:#f5d76e}.c6{fill:#6fe1ea;stroke:#6fe1ea}.c7{fill:#c8a6ff;stroke:#c8a6ff}.c8{fill:#ff9f80;stroke:#ff9f80}.ca{fill:#9d8cff;stroke:#9d8cff}
+.t-c1{fill:#7db5ff}.t-c2{fill:#ffb26b}.t-c3{fill:#7fe3a9}.t-c4{fill:#ff93b8}.t-c5{fill:#f5d76e}.t-c6{fill:#6fe1ea}.t-c7{fill:#c8a6ff}.t-c8{fill:#ff9f80}.t-ca{fill:#9d8cff}
+.w-c1{fill:#192338}.w-c2{fill:#2d2219}.w-c3{fill:#182a22}.w-c4{fill:#2e1c26}.w-c5{fill:#2b2718}.w-c6{fill:#16292d}.w-c7{fill:#231d36}.w-c8{fill:#2e1f1b}.w-ca{fill:#1f1c38}
+}
 </style>`;
 
 const xml = (text) =>
@@ -88,11 +99,11 @@ function gloss(id, sample, size) {
     throw new Error(`${id}: segments`);
   const R = size;
   const M = Math.round(R * 0.42);
-  const charW = R * 0.6;
   const gap = R * 0.42;
   const taken = sample ? takes(segments, compiled, sample) : new Map();
   const columns = [];
   let x = 0;
+  let hueIndex = 0;
   for (const [index, s] of segments.entries()) {
     if (!s.source) continue;
     const joint = opens(s) || closes(s);
@@ -101,7 +112,12 @@ function gloss(id, sample, size) {
     const m = meaning(s);
     const labelW = m.text.length * M * (m.caps ? 0.62 : 0.5);
     const width = joint ? codeW + gap * 0.5 : Math.max(codeW, labelW) + gap;
-    columns.push({ index, s, joint, fs, codeW, m, x, width, take: taken.get(index) });
+    const hue = joint
+      ? "ink3"
+      : s.kind === "anchor" || s.kind === "boundary"
+        ? "ca"
+        : `c${(hueIndex++ % 8) + 1}`;
+    columns.push({ index, s, joint, fs, codeW, m, x, width, hue, take: taken.get(index) });
     x += width;
   }
   const spans = [];
@@ -133,23 +149,23 @@ function gloss(id, sample, size) {
     const cx = c.x + (c.width - (c.joint ? gap * 0.5 : gap)) / 2;
     const left = cx - c.codeW / 2;
     out.push(
-      `<text x="${left.toFixed(1)}" y="${(c.joint ? yCode - R * 0.12 : yCode).toFixed(1)}" font-size="${c.fs.toFixed(1)}" textLength="${c.codeW.toFixed(1)}" lengthAdjust="spacingAndGlyphs" class="${c.joint ? "ink3" : "ink"}" font-family="${MONO}">${xml(c.s.source)}</text>`,
+      `<text x="${left.toFixed(1)}" y="${(c.joint ? yCode - R * 0.12 : yCode).toFixed(1)}" font-size="${c.fs.toFixed(1)}" textLength="${c.codeW.toFixed(1)}" lengthAdjust="spacingAndGlyphs" class="${c.joint ? "ink3" : `t-${c.hue}`}" font-family="${MONO}">${xml(c.s.source)}</text>`,
     );
     if (c.joint) continue;
     const b0 = left;
     const b1 = left + c.codeW;
     out.push(
-      `<path class="brace" d="M${b0.toFixed(1)} ${yBrace - 6} V${yBrace} H${b1.toFixed(1)} V${yBrace - 6}"/>`,
+      `<path class="brace ${c.hue}" fill="none" d="M${b0.toFixed(1)} ${yBrace - 6} V${yBrace} H${b1.toFixed(1)} V${yBrace - 6}"/>`,
     );
     if (c.m.text)
       out.push(
-        `<text x="${cx.toFixed(1)}" y="${yMean.toFixed(1)}" font-size="${c.m.caps ? M * 0.78 : M}" text-anchor="middle" class="${c.m.caps ? "ink2 sc" : "ink"}" font-family="${SERIF}">${xml(c.m.text)}</text>`,
+        `<text x="${cx.toFixed(1)}" y="${yMean.toFixed(1)}" font-size="${c.m.caps ? M * 0.78 : M}" text-anchor="middle" class="meaning ${c.m.caps ? "ink2 sc" : "ink"}" font-family="${SANS}">${xml(c.m.text)}</text>`,
       );
     if (c.take) {
       const w = c.take.length * M * 0.62 + M * 0.9;
       out.push(
-        `<rect class="wash" x="${(cx - w / 2).toFixed(1)}" y="${(yTake - M * 1.1).toFixed(1)}" width="${w.toFixed(1)}" height="${(M * 1.55).toFixed(1)}" rx="3"/>`,
-        `<text x="${cx.toFixed(1)}" y="${yTake.toFixed(1)}" font-size="${M}" text-anchor="middle" class="blue" font-family="${MONO}">${xml(c.take)}</text>`,
+        `<rect class="w-${c.hue}" x="${(cx - w / 2).toFixed(1)}" y="${(yTake - M * 1.1).toFixed(1)}" width="${w.toFixed(1)}" height="${(M * 1.55).toFixed(1)}" rx="3"/>`,
+        `<text x="${cx.toFixed(1)}" y="${yTake.toFixed(1)}" font-size="${M}" text-anchor="middle" class="t-${c.hue}" font-family="${MONO}">${xml(c.take)}</text>`,
       );
     }
   }
@@ -171,25 +187,57 @@ function placed(g, x, y, maxWidth, maxHeight) {
   return `<g transform="translate(${left.toFixed(1)} ${y}) scale(${scale.toFixed(3)})">\n${g.body}\n</g>`;
 }
 
-function title(x, y, size) {
-  return `<text x="${x}" y="${y}" font-size="${size}" font-weight="600" class="ink" font-family="${SERIF}">Regex <tspan font-style="italic" font-weight="400">for</tspan> Humans</text>`;
+function card(width, height, animated = false) {
+  const rules = "start\none or more digits\nany character\n2 digits\nend";
+  const before = compile(rules);
+  const after = compile(rules.replace("any character", '"."'));
+  const test = (compiled, value) => new RegExp(compiled.source, compiled.flags).test(value);
+  if (!test(before, "12x34") || test(after, "12x34") || !test(after, "12.34"))
+    throw new Error("Price artwork verdicts drifted.");
+  const inset = animated ? 30 : 60;
+  const titleY = animated ? 61 : 132;
+  const titleSize = animated ? 42 : 86;
+  const split = width / 2;
+  const trackTop = animated ? 110 : 218;
+  const labelSize = animated ? 24 : 34;
+  const patternSize = animated ? 33 : 51;
+  const caseSize = animated ? 25 : 37;
+  const trackHeight = height - trackTop;
+  const track = (x, label, compiled, wildcard, result, color) => {
+    const highlighted = compiled.segments
+      .map(({ source }) => {
+        const literal = xml(source);
+        return source === wildcard ? `<tspan class="t-c2 proof-dot">${literal}</tspan>` : literal;
+      })
+      .join("");
+    return `<text x="${x}" y="${trackTop + trackHeight * 0.15}" font-size="${labelSize}" class="ink2" font-family="${SANS}">${label}</text>
+<text x="${x}" y="${trackTop + trackHeight * 0.44}" font-size="${patternSize}" class="ink" font-family="${MONO}">/${highlighted}/${compiled.flags}</text>
+<text x="${x}" y="${trackTop + trackHeight * 0.77}" font-size="${caseSize}" class="ink" font-family="${MONO}">12x34 <tspan class="${color}" font-family="${SANS}">${result}</tspan></text>`;
+  };
+  const motion = animated
+    ? `<style>
+@media (prefers-reduced-motion:no-preference) {
+  .proof-dot { animation:emphasize 7s ease-out infinite; }
 }
-
-function card(width, height, sizes) {
-  const g = gloss("hex-color", "#ff6b6b", sizes.regex);
-  const rulesText = recipe("hex-color").rules.trim().split("\n").join("   ·   ");
+@keyframes emphasize {
+  0%,20%,100% { opacity:1; }
+  10% { opacity:.62; }
+}
+</style>`
+    : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title desc">
-<title id="title">Regex For Humans</title>
-<desc id="desc">The rules start, "#", 6 hex digits, end compile to the JavaScript regex ${xml(g.compiled.source)}. Under each fragment is its meaning in plain English and the part of #ff6b6b it matches.</desc>
+<title id="title">One dot changes what a price regex matches</title>
+<desc id="desc">The wildcard price pattern matches 12x34. Escaping the dot makes it require a decimal point. The edited regex rejects 12x34 and still matches 12.34.</desc>
 ${STYLE}
-<rect class="paper" width="${width}" height="${height}" rx="20"/>
-<rect class="edge" x="1" y="1" width="${width - 2}" height="${height - 2}" rx="19"/>
-${title(64, sizes.titleY, sizes.title)}
-<text x="64" y="${sizes.titleY + sizes.tag * 1.7}" font-size="${sizes.tag}" class="ink2" font-family="${SERIF}">Write regex in plain English. <tspan font-style="italic">Read any regex the same way.</tspan></text>
-<text x="64" y="${sizes.rulesY}" font-size="${sizes.rules}" class="ink" font-family="${MONO}">${xml(rulesText)}</text>
-<text x="${width - 64}" y="${sizes.rulesY}" font-size="${sizes.rules * 0.9}" text-anchor="end" class="blue" font-family="${MONO}">compile() ↓   ↑ regexToRules()</text>
-<line x1="64" x2="${width - 64}" y1="${sizes.rulesY + 22}" y2="${sizes.rulesY + 22}" class="span"/>
-${placed(g, 64, sizes.glossY, width - 128, height - sizes.glossY - 30)}
+${motion}
+<rect class="paper" width="${width}" height="${height}"/>
+<rect class="edge" x="1" y="1" width="${width - 2}" height="${height - 2}"/>
+<text x="${inset}" y="${titleY}" font-size="${titleSize}" class="ink" font-style="italic" font-family="${SERIF}">${animated ? "One dot changes the match" : "Read between the slashes."}</text>
+<line class="span" x1="${inset}" x2="${width - inset}" y1="${trackTop - 14}" y2="${trackTop - 14}"/>
+<line class="span" x1="${split}" x2="${split}" y1="${trackTop}" y2="${height - trackHeight * 0.12}"/>
+${track(inset, "Wildcard dot", before, ".", "Matches", "t-c3")}
+${track(split + inset * 0.55, "Literal dot", after, "\\.", "No match", "t-c4")}
+${animated ? "" : `<text x="${width - inset}" y="${height - 38}" font-size="24" text-anchor="end" class="ink2" font-family="${SANS}">Regex For Humans</text>`}
 </svg>
 `;
 }
@@ -249,8 +297,8 @@ ${placed(g, 64, 210, width - 128, height - 236)}
 ${STYLE.replace(
   "</style>",
   `.frame{animation:cycle ${total}s infinite both}
-.frame:not(:first-of-type){opacity:0}
-@keyframes cycle{0%{opacity:0}2%{opacity:1}${(fade - 2).toFixed(1)}%{opacity:1}${fade.toFixed(1)}%{opacity:0}100%{opacity:0}}
+.frame:not(:first-of-type){opacity:0;animation-fill-mode:forwards}
+@keyframes cycle{0%,${(fade - 1).toFixed(1)}%{opacity:1}${fade.toFixed(1)}%,100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.frame{animation:none}.frame:first-of-type{opacity:1}}
 </style>`,
 )}
@@ -262,30 +310,8 @@ ${frames.join("\n")}
 }
 
 const assets = new URL("../site/assets/", import.meta.url);
-writeFileSync(
-  new URL("readme-banner.svg", assets),
-  card(1200, 470, {
-    title: 50,
-    titleY: 92,
-    tag: 22,
-    rules: 18,
-    rulesY: 196,
-    regex: 54,
-    glossY: 236,
-  }),
-);
-writeFileSync(
-  new URL("social-card.svg", assets),
-  card(1200, 630, {
-    title: 64,
-    titleY: 116,
-    tag: 27,
-    rules: 20,
-    rulesY: 250,
-    regex: 66,
-    glossY: 300,
-  }),
-);
+writeFileSync(new URL("readme-banner.svg", assets), card(880, 264, true));
+writeFileSync(new URL("social-card.svg", assets), card(1200, 630));
 writeFileSync(new URL("readme-reel.svg", assets), reel());
 process.stdout.write(
   "Built readme-banner.svg, social-card.svg and readme-reel.svg in site/assets.\n",

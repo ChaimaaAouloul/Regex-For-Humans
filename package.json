@@ -1,7 +1,7 @@
 {
   "name": "regex-for-humans",
-  "version": "0.1.0-dev.13",
-  "description": "Compile readable regex rules and translate a supported JavaScript regex back into rules",
+  "version": "0.1.0",
+  "description": "Read JavaScript regexes in plain English and compile editable rules to native RegExp",
   "keywords": [
     "regex",
     "regular-expressions",
@@ -45,19 +45,19 @@
     "check": "biome check . && npm run typecheck && npm run docs:check",
     "build": "node scripts/build-web.js && node scripts/check-doc-links.js dist",
     "build:share-card": "node scripts/build-share-card.js",
-    "build:pages": "npm run build && node scripts/build-pages-workshop.js",
+    "build:pages": "npm run build && node scripts/build-site.js && node scripts/build-pages-workshop.js && node scripts/build-recipe-pages.js",
     "serve": "node scripts/serve-dist.js",
     "test:browser": "playwright test",
     "test:compat": "playwright test --config=playwright.compat.config.js",
     "verify": "npm run check && npm test && npm run build:pages && npm run test:package && npm run test:browser && npm run test:compat && npm run build:share-card && npm run test:site && npm audit --audit-level=moderate",
-    "test:site": "playwright test --config=playwright.site.config.js"
+    "test:site": "playwright test --config=playwright.site.config.js",
+    "everyday": "node test/everyday.test.js --list-failures"
   },
   "files": [
     "index.js",
     "index.d.ts",
     "src/",
     "bin/",
-    "docs/",
     "SECURITY.md",
     "CHANGELOG.md",
     "LICENSE",

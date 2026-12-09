@@ -239,9 +239,28 @@ export function editGroup(
   definition: Pick<GroupSegment, "capturing" | "name">,
   options?: CompileOptions,
 ): string;
+export interface RegexFragment {
+  /** Inclusive UTF-16 offset in RegExp.source. */
+  start: number;
+  /** Exclusive UTF-16 offset in RegExp.source. */
+  end: number;
+  source: string;
+  meaning: string;
+  /** How many groups or lookarounds enclose this fragment. */
+  depth: number;
+}
+export interface RegexExplanation {
+  source: string;
+  flags: string;
+  summary: string;
+  fragments: RegexFragment[];
+}
+export function explain(regex: RegExp): RegexExplanation;
 export interface ReverseTranslation {
   rules: string;
   flags: string;
+  /** Present when editable Unicode rules may behave differently from a legacy regex. */
+  warning?: string;
 }
 export function regexToRules(regex: RegExp): ReverseTranslation;
 export function regexMatchingThroughLines(lines: string): string;
